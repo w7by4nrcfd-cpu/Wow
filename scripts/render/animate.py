@@ -4,7 +4,7 @@
   animate.py ... --part 0/2                                                          first of two workers (interleaved blocks of 24 frames, so that every worker reuses its compiled kernels)
 Files are called f00000.png .. f02399.png after the 60 fps film frame. Existing files are skipped, so a stopped run simply continues; writing is atomic. log.jsonl holds the seconds per frame and every error.
 --slates draws a labelled grey card for a shot that does not exist yet (animatic only)."""
-import sys, os, time, json, importlib, argparse, traceback; sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+import sys, os, gc, time, json, importlib, argparse, traceback; sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 import numpy as np, cv2
 from src.animation import edit
 def card(W, H, a, b, t):
@@ -18,6 +18,7 @@ def main():
     W, H = map(int, a.size.split('x')); lo, hi = map(float, a.range.split('-')); k, n = map(int, a.part.split('/')); os.makedirs(a.out, exist_ok=True); fr = [i for i in range(0, int(edit.DURATION * edit.FPS), a.step) if lo - 1e-9 <= i / edit.FPS < hi - 1e-9]; fr = [i for i in fr if not a.shot or '.'.join(edit.frame(i)[:2]) == a.shot]; fr = [i for j, i in enumerate(fr) if (j // 24) % n == k]
     log = open(f'{a.out}/log.jsonl', 'a'); mods, done, bad, t0 = {}, 0, 0, time.time()
     for i in fr:
+        gc.collect()      # the last scene must be gone before the next one is built: its objects would shift the numbers that the compiled kernels contain
         f = f'{a.out}/f{i:05d}.png'
         if os.path.exists(f): continue
         m, s, t = edit.frame(i); t1 = time.time()

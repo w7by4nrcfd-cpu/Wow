@@ -80,13 +80,16 @@ def quad_light(name, d):
     F = np.array([[0, 1, 2], [0, 2, 3]]); F = F if np.cross(P[1, :3] - P[0, :3], P[2, :3] - P[0, :3]) @ n > 0 else F[:, ::-1]; p = mi.Properties(); p['mesh_bsdf'] = mi.load_dict(d.get('bsdf', {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': 0}})); p['mesh_emitter'] = mi.load_dict(d['emitter'])
     x = mi.Mesh(name, 4, 2, has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x); q['vertex_positions'] = mi.Float(P[:, :3].astype(np.float32).ravel()); q['vertex_normals'] = mi.Float(np.tile(n, 4).astype(np.float32)); q['vertex_texcoords'] = mi.Float(np.float32([0, 0, 1, 0, 1, 1, 0, 1])); q['faces'] = mi.UInt32(F.astype(np.uint32).ravel()); q.update(); return x
 
+def _al(a, dt):
+    """Flat copy on a 64-byte boundary. Dr.Jit reads numpy memory in place and compiles other gathers when it is not aligned: by chance, so frames of one shot kept getting new kernels (35-45 s each)."""
+    a = np.asarray(a).ravel(); b = np.empty(a.size + 64 // np.dtype(dt).itemsize, dt); o = (-b.ctypes.data % 64) // b.itemsize; b[o:o + a.size] = a; return b[o:o + a.size]
 def to_mi(m, mat, k=0):
     p = mi.Properties(); p['mesh_bsdf'] = mat.bsdf()
     if mat.emit is not None: p['mesh_emitter'] = mi.load_dict({'type': 'area', 'radiance': mat.emit if isinstance(mat.emit, dict) else {'type': 'rgb', 'value': list(mat.emit)}})
     uv = m.UV is not None; x = mi.Mesh(f'mesh{k}', len(m.V), len(m.F), has_vertex_normals=True, has_vertex_texcoords=uv, props=p); q = mi.traverse(x)
-    q['vertex_positions'] = mi.Float(m.V.astype(np.float32).ravel()); q['vertex_normals'] = mi.Float(m.N.astype(np.float32).ravel()); q['faces'] = mi.UInt32(m.F.astype(np.uint32).ravel())
-    if uv: q['vertex_texcoords'] = mi.Float(np.c_[m.UV[:, 0], m.UV[:, 1] + (.004 * m.UV[:, 0] if mat.bump is not None else 0)]   # tiny shear: Mitsuba bumpmap is NaN where dp_du is parallel to world Z
-        .astype(np.float32).ravel())
+    q['vertex_positions'] = mi.Float(_al(m.V, np.float32)); q['vertex_normals'] = mi.Float(_al(m.N, np.float32)); q['faces'] = mi.UInt32(_al(m.F, np.uint32))
+    if uv: q['vertex_texcoords'] = mi.Float(_al(np.c_[m.UV[:, 0], m.UV[:, 1] + (.004 * m.UV[:, 0] if mat.bump is not None else 0)]   # tiny shear: Mitsuba bumpmap is NaN where dp_du is parallel to world Z
+        , np.float32))
     q.update(); return x
 
 CAP = 4.2e6   # samples per wavefront pass (W*H*spp): keeps peak RAM low with no measurable speed loss
