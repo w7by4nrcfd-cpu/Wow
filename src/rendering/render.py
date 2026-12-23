@@ -11,7 +11,7 @@ def _process_gate(n=3):
         if not told and time.time() - t > 3: told = True; print('waiting for a free process slot (3 heavy processes are running)', file=sys.stderr, flush=True)
         time.sleep(.5)
 _GATE = _process_gate()
-import mitsuba as mi
+import mitsuba as mi, drjit as dr
 mi.set_variant('llvm_ad_rgb'); mi.set_log_level(mi.LogLevel.Error)
 from ..core import geo as g
 from . import materials as M
@@ -78,7 +78,7 @@ def quad_light(name, d):
     """A 'rectangle' area light as a two-triangle mesh. Mitsuba writes the frame of a rectangle into the compiled kernel, so a light that moves would cost a new compilation (15-40 s) every frame."""
     M_ = d['to_world']; M_ = np.array(M_.matrix if hasattr(M_, 'matrix') else M_, float).reshape(4, 4); P = np.array([[-1, -1, 0, 1], [1, -1, 0, 1], [1, 1, 0, 1], [-1, 1, 0, 1.]]) @ M_.T; n = np.linalg.inv(M_[:3, :3]).T @ [0, 0, 1.]; n /= np.linalg.norm(n)
     F = np.array([[0, 1, 2], [0, 2, 3]]); F = F if np.cross(P[1, :3] - P[0, :3], P[2, :3] - P[0, :3]) @ n > 0 else F[:, ::-1]; p = mi.Properties(); p['mesh_bsdf'] = mi.load_dict(d.get('bsdf', {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': 0}})); p['mesh_emitter'] = mi.load_dict(d['emitter'])
-    x = mi.Mesh(name, 4, 2, has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x); q['vertex_positions'] = mi.Float(P[:, :3].astype(np.float32).ravel()); q['vertex_normals'] = mi.Float(np.tile(n, 4).astype(np.float32)); q['vertex_texcoords'] = mi.Float(np.float32([0, 0, 1, 0, 1, 1, 0, 1])); q['faces'] = mi.UInt32(F.astype(np.uint32).ravel()); q.update(); return x
+    x = mi.Mesh(name, 4, 2, has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x); q['vertex_positions'] = mi.Float(_al(P[:, :3], np.float32)); q['vertex_normals'] = mi.Float(_al(np.tile(n, 4), np.float32)); q['vertex_texcoords'] = mi.Float(_al([0, 0, 1, 0, 1, 1, 0, 1], np.float32)); q['faces'] = mi.UInt32(_al(F, np.uint32)); q.update(); return x
 
 def _al(a, dt):
     """Flat copy on a 64-byte boundary. Dr.Jit reads numpy memory in place and compiles other gathers when it is not aligned: by chance, so frames of one shot kept getting new kernels (35-45 s each)."""
@@ -102,6 +102,12 @@ def slot(n=2):
             except OSError: pass
         time.sleep(.15)
 
+def sensor(d):
+    """Camera dict -> Mitsuba sensor whose lens values are variables. As plain numbers Dr.Jit writes them into the kernel, so every focus pull compiled a new one (35-45 s per frame)."""
+    s = mi.load_dict(d); q = mi.traverse(s); k = [x for x in ('aperture_radius', 'focus_distance') if x in q]
+    for x in k: q[x] = dr.opaque(mi.Float, float(np.ravel(q[x])[0]))
+    if k: q.update()
+    return s
 _INT = {}
 def sample(ms, sen, spp, seed, depth=8, volpath=False, aovs='al:albedo,nn:sh_normal,dd:depth', rr=5):
     """One wavefront pass -> (H,W,3 + aov channels). Mitsuba's own nested `aov` integrator traces the light transport twice; here colour and features are two renders with the same seed,
@@ -115,7 +121,7 @@ def render(scene, cam, W=540, H=960, spp=32, depth=8, volpath=False, seed=0, dn=
     lock = slot(); t0 = time.time(); subs = scene if isinstance(scene, list) else [(scene, cam)]; acc = None; tot = 0
     cap = max(1, int(CAP // (W * H))); n = max(1, round(spp / len(subs)))
     for si, (sc, cm) in enumerate(subs):
-        ms = sc.build() if isinstance(sc, Scene) else sc; sen = mi.load_dict(cm.dict(W, H)); left = n; k = 0
+        ms = sc.build() if isinstance(sc, Scene) else sc; sen = sensor(cm.dict(W, H)); left = n; k = 0
         while left > 0:
             c = min(cap, left); im = sample(ms, sen, c, seed * 7919 + si * 101 + k, depth, volpath); bad = np.isnan(im[..., :3]).any(-1).mean(); im = np.nan_to_num(im, posinf=0, neginf=0)
             if bad > 2e-4 and verbose and not k: print(f'WARNING: {bad:.2%} NaN pixels (they render black)', flush=True)
