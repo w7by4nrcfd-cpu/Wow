@@ -44,6 +44,11 @@
   "license": "CC0 1.0",
   "source": "https://polyhaven.com/a/studio_small_09"
  },
+ "assets/logos/ (HungerStation name and logo)": {
+  "author": "HungerStation (trademark of its owner)",
+  "license": "Trademark, not licensed. Reference images supplied by the client of this spec ad and redrawn as vectors for it; no endorsement implied; clear the use with HungerStation before any public or commercial release",
+  "source": "Images supplied by the client on 2026-12-23"
+ },
  "assets/models/anthurium_botany_01": {
   "author": "Poly Haven",
   "license": "CC0 1.0",

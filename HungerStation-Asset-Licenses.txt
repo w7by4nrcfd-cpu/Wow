@@ -351,6 +351,11 @@ assets/textures/waffle_pique_cotton
   Licence      : CC0 1.0
   Source       : https://polyhaven.com/a/waffle_pique_cotton
 
+assets/textures/wood_table_worn
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/wood_table_worn
+
 assets/models/rocketbox/Fire_Male_01
   Title/Author : - / Microsoft (Rocketbox avatar library)
   Licence      : MIT
@@ -445,6 +450,11 @@ assets/fonts/ibmplexsansarabic-OFL.txt
   Title/Author : - / IBM / Mike Abbink, Bold Monday
   Licence      : SIL Open Font License 1.1
   Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/OFL.txt
+
+assets/logos/ (HungerStation name and logo)
+  Title/Author : - / HungerStation (trademark of its owner)
+  Licence      : Trademark, not licensed. Reference images supplied by the client of this spec ad and redrawn as vectors for it; no endorsement implied; clear the use with HungerStation before any public or commercial release
+  Source       : Images supplied by the client on 2026-12-23
 
 Procedural (created in this project): hero motorcycle/spacecraft and all other geometry not listed above.
 
