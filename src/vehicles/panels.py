@@ -57,6 +57,9 @@ def folded(outline, S, mat, holes=(), thick=.005, h=.014, r=.012, away=None, lip
         a0, b0, a1, b1 = poly.bounds; L = [shapely.LineString([(a, b0 - .1), (a + slope * (b1 - b0 + .2), b1 + .1)]) for a in np.arange(a0 - .4 * (b1 - b0) + pitch * .5, a1 + .4 * (b1 - b0), pitch)] + [shapely.LineString([(a0 - .1, b), (a1 + .1, b)]) for b in np.arange(b0 + pitch * .55, b1, pitch)]
         net = shapely.unary_union([x.buffer(.0017, cap_style='flat') for x in L]).intersection(q); m = [sheet(orient(x, 1.), S1, (), .0075, .016, 0, away, 2) for x in one(net)]; o += [(g.join(m), inner)] if m else []
     return o
+def edging(poly, S, away=None, a=.0012, b=.0040):
+    """Machined bare edge: a flat strip between a and b metres inside the outer border of a finished plate."""
+    p = orient(Polygon(poly.exterior), 1.); q = p.buffer(-a).difference(p.buffer(-b)); q = q if q.geom_type == 'Polygon' else max(q.geoms, key=lambda x: x.area); return sheet(q, off(S, .0004, away), (), .0010, .016, 0, away, 2)
 def field(height, plane='zy', sign=1, crease=None, off=0.):
     """Height field -> parametric surface. plane 'zy' side view (offset=+x*sign), 'xz' top view (offset=y), 'xy' front view (offset=z)."""
     H = lambda P: height(P) + (crease(P) if crease else 0) + off

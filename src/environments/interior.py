@@ -10,7 +10,8 @@ Layout (metres, Y up). The module is a tube along X, floor y=0, ceiling ~2.46.
   Wide hero camera: wide_cam() 18 mm.
 light scales the habitat lamps (0 = blackout, .25-.35 = night: the fridge becomes the key light on the face), the fridge lamp follows fridge_open. sun = strength of the shaft through the window. view = (H,W,3) linear picture for the window (default: own rendered plate; mars_view() = the shared colony view), view_at places it.
 Use shoot(scene, cam, W, H, spp) (= render in small passes, < 2.5 GB, volpath=False); all glass is thin and passes light. Finish with post.finish(..., k=0, ca=0): the Lanczos lens warp rings black
-next to bright LEDs in scene-linear."""
+next to bright LEDs in scene-linear.
+build_cut() = the same place for the camera INSIDE the refrigerator (a third of the triangles, static part converted once per process); fridge_parts(open, lamp, cut) = refrigerator alone. Upper compartment = one painted shell (cavity_mat), change its geometry -> raise V."""
 import os, glob, functools, numpy as np, cv2
 from PIL import Image, ImageDraw
 from ..core import geo as g, gltf
@@ -21,7 +22,7 @@ from .food import uvf, cached, cmesh, gridm, ss, mixc, to_srgb, worley, v_up
 X0, X1, BAY, ZF = -3.6, 5.4, 1.2, 3.6
 FRIDGE, STAND, WINDOW, DOOR = (0, 0, 0), (0, 0, 1.1), dict(center=(3.0, 1.42, 3.6), w=1.25, h=.86), dict(center=(5.4, 1.01, 1.8), w=.96, h=1.98); WINDOW2 = dict(WINDOW, center=(.60, 1.42, 3.6))
 SHELVES = (.605, .86, 1.09); BINS = ((.27, .125), (.66, .105), (1.05, .105), (1.42, .095), (1.72, .10)); RAIL = (.0065, .010)   # glass shelf heights (the last one is satin and carries the noodles; the guides above it are empty); door bins (y, height); half thickness / half height of a bin's front rail (local z=-.128)
-SUN = g.norm(np.array([.30, .47, .83])); V = 'i17'
+SUN = g.norm(np.array([.30, .47, .83])); V = 'i23'
 RIBS = [X0 + BAY * i for i in range(9)][:-1] + [X1]
 
 # ------------------------------------------------------------------ materials
@@ -32,7 +33,7 @@ def pbr1k(name, uv, rgb, res=1024, **k):
     """Poly Haven set at 1K (memory), re-tinted: keeps the texture's luminance detail, average colour becomes linear rgb."""
     t = M.ph(name); rd = lambda f, fl: cv2.resize(cv2.imread(f, fl), (res, res), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; c = srgb(rd(t['diff'], 1)); c = c.mean(-1, keepdims=True) * .85 + c[..., ::-1] * .15; c = np.clip(c / c.mean((0, 1)) * np.asarray(rgb), 0, .95); return Mat(color=to_srgb(c), rough=rd(t['rough'], 0), normal=rd(t['nor'], 1)[..., ::-1].copy(), uv=uv, **k)
 # plain parts share ONE palette material (few BSDF instances = small kernels, little memory): name -> rgb, roughness, metal
-PAL = {'strap': ((.050, .052, .058), .85, 0), 'strapy': (srgb('#D9A414'), .8, 0), 'grate': ((.33, .335, .34), .45, 0), 'under': ((.030, .030, .032), .8, 0), 'towel': ((.42, .20, .10), .95, 0), 'scrdim': ((.02, .025, .03), .12, 0), 'steel': ((.56, .55, .53), .28, 1), 'gun': ((.13, .135, .145), .36, 1), 'duct': ((.60, .60, .60), .40, 1), 'rubber': ((.022, .021, .020), .78, 0), 'cblack': ((.020, .020, .022), .5, 0), 'cgrey': ((.24, .245, .25), .5, 0), 'corange': (srgb('#C95A18'), .45, 0), 'cblue': (srgb('#2B5A8C'), .45, 0), 'mug': ((.80, .79, .76), .18, 0), 'linerd': ((.60, .625, .64), .35, 0), 'gasket': ((.36, .37, .38), .6, 0), 'trim': ((.72, .73, .74), .22, 1), 'edge': ((.22, .52, .45), .12, 0), 'soil': ((.035, .024, .017), .95, 0), 'ovenglass': ((.010, .010, .011), .06, 0)}
+PAL = {'strap': ((.050, .052, .058), .85, 0), 'strapy': (srgb('#D9A414'), .8, 0), 'grate': ((.33, .335, .34), .45, 0), 'under': ((.030, .030, .032), .8, 0), 'towel': ((.42, .20, .10), .95, 0), 'scrdim': ((.02, .025, .03), .12, 0), 'steel': ((.56, .55, .53), .28, 1), 'gun': ((.13, .135, .145), .36, 1), 'duct': ((.60, .60, .60), .40, 1), 'rubber': ((.022, .021, .020), .78, 0), 'cblack': ((.020, .020, .022), .5, 0), 'cgrey': ((.24, .245, .25), .5, 0), 'corange': (srgb('#C95A18'), .45, 0), 'cblue': (srgb('#2B5A8C'), .45, 0), 'mug': ((.80, .79, .76), .18, 0), 'linerd': ((.36, .375, .37), .42, 0), 'gasket': ((.36, .37, .38), .6, 0), 'trim': ((.72, .73, .74), .22, 1), 'edge': ((.22, .52, .45), .12, 0), 'soil': ((.035, .024, .017), .95, 0), 'ovenglass': ((.010, .010, .011), .06, 0)}
 ALIAS = {'cabd': 'dark', 'fdoor': 'shell2', 'pot': 'shell', 'worktop': 'dark'}
 def palmat(): v = list(PAL.values()); return Mat(color=to_srgb(np.array([q[0] for q in v]))[None], rough=np.array([[q[1] for q in v]], np.float32), metal=np.array([[q[2] for q in v]], np.float32), uv=1., coat=.12, coat_gloss=.8)
 def pal(k, m): return g.Mesh(m.V, m.F, m.N, np.tile([(list(PAL).index(k) + .5) / len(PAL), .5], (len(m.V), 1)))
@@ -42,14 +43,43 @@ def put(scene, k, m):
 MATS = {
     'shell': lambda: dirt((.76, .745, .71), .44, .09, 1, coat=.15, coat_gloss=.7), 'shell2': lambda: dirt((.36, .365, .37), .46, .14, 2), 'dark': lambda: dirt((.052, .054, .060), .44, .2, 3, uv=.8), 'cab': lambda: dirt((.80, .79, .765), .27, .045, 4, uv=2.2, coat=.45, coat_gloss=.88), 'yellow': lambda: dirt(srgb('#F2B90C') * .95, .42, .3, 6, uv=.5, coat=.2), 'pad': lambda: pbr1k('leather_white', .45, (.60, .59, .565), sheen=.3), 'pad2': lambda: pbr1k('leather_white', .45, (.105, .118, .140), sheen=.3),
     'floor': lambda: pbr1k('rubber_tiles', 1.1, (.105, .108, .115)), 'alu': lambda: Mat(color=(.52, .52, .53), metal=1., rough=np.clip(.26 + .20 * M.micro('brushed'), 0, 1), aniso=.4, uv=.3), 'pal': palmat, 'liner': lambda: Mat(color=(.76, .78, .79), rough=np.clip(.30 + .12 * M.micro('smudge'), 0, 1), uv=.5, coat=.35, coat_gloss=.85), 'glass': lambda: Mat(raw={'type': 'thindielectric', 'int_ior': 1.5, 'specular_transmittance': {'type': 'rgb', 'value': [.93, .97, .955]}}), 'glassf': lambda: Mat(raw={'type': 'thindielectric', 'int_ior': 1.5, 'specular_reflectance': {'type': 'rgb', 'value': [.35, .36, .37]}, 'specular_transmittance': {'type': 'rgb', 'value': [.93, .97, .955]}}), 'satin': lambda: satin(), 'dew': lambda: Mat(color=(.62, .67, .70), rough=.06, spec=.7, coat=.6), 'clear': lambda: clear_plastic(.10), 'clearf': lambda: clear_plastic(.42),
-    'frost': lambda: Mat(color=(.90, .94, .97), rough=.55, flat=1., sheen=.4), 'frostfilm': lambda: frost_film(), 'label': lambda: label_mat(), 'paper': lambda: paper_mat(), 'tape': lambda: Mat(color=(.62, .585, .47), rough=.42, coat=.4), 'led_off': lambda: Mat(color=(.6, .6, .6), rough=.4)}
+    'cavity': lambda: cavity_mat(), 'linerc': lambda: Mat(color=(.31, .322, .32), rough=np.clip(.36 + .16 * M.micro('smudge') - .10 * M.micro('scratch'), 0, 1), uv=.5, coat=.2, coat_gloss=.8),
+    'frost': lambda: Mat(color=(.40, .43, .445), rough=.6, sheen=.3), 'frostfilm': lambda: frost_film(), 'label': lambda: label_mat(), 'paper': lambda: paper_mat(), 'tape': lambda: Mat(color=(.62, .585, .47), rough=.42, coat=.4), 'led_off': lambda: Mat(color=(.6, .6, .6), rough=.4)}
 @functools.lru_cache(None)
 def mat(k): return MATS[k]()
 def clear_plastic(w): return Mat(raw={'type': 'blendbsdf', 'weight': w, 'a': {'type': 'thindielectric', 'int_ior': 1.5, 'specular_transmittance': {'type': 'rgb', 'value': [.95, .97, .98]}}, 'b': {'type': 'twosided', 'bsdf': {'type': 'principled', 'base_color': {'type': 'rgb', 'value': [.80, .84, .86]}, 'roughness': .28}}})
-def satin(w=.50):
-    """Etched shelf glass: half veil, half clear, no mirror image. Uneven frost, wiped arcs and dried drops; catches contact shadows."""
-    import mitsuba as mi; n = 768; y, x = np.mgrid[:n, :n] / n; P = np.c_[x.ravel(), y.ravel(), np.zeros(n * n)]; f = lambda q, o, sd, **k: g.fbm(P, q, o, seed=sd, **k).reshape(n, n); arc = np.hypot(x - .62, y + .35); wipe = ss(np.sin(arc * 70 + 2 * f(5, 3, 8)), .2, 1.) * ss(np.abs(arc - .95), .28, .10) * .35; drop = ss(f(46, 2, 9), .52, .60) - .8 * ss(f(46, 2, 9), .60, .70); k = w + .16 * f(3.5, 5, 7) - .07 * wipe + .16 * drop + .16 * ss(np.abs(x - .5), .36, .50) * (.5 + f(12, 4, 6)); T_ = lambda a: {'type': 'bitmap', 'bitmap': mi.Bitmap(np.clip(a, .05, .95).astype(np.float32)[..., None]), 'raw': True, 'wrap_mode': 'clamp'}
-    return Mat(raw={'type': 'blendbsdf', 'weight': T_(k), 'a': {'type': 'thindielectric', 'int_ior': 1.5, 'specular_reflectance': {'type': 'rgb', 'value': [.10, .10, .105]}, 'specular_transmittance': {'type': 'rgb', 'value': [.90, .955, .945]}}, 'b': {'type': 'twosided', 'bsdf': {'type': 'principled', 'base_color': {'type': 'rgb', 'value': [.57, .63, .64]}, 'roughness': T_(.40 + .14 * f(9, 4, 5) + .12 * wipe), 'specular': .40}}}, uv=1.)
+def satin(w=.74):
+    """Etched shelf glass: things standing on it mirror clearly at their foot, everything further away melts. Uneven frost, wiped arcs, dried drops, a few rings and scratches."""
+    import mitsuba as mi; n = 1024; y, x = np.mgrid[:n, :n] / n; P = np.c_[x.ravel(), y.ravel(), np.zeros(n * n)]; f = lambda q, o, sd, **k: g.fbm(P, q, o, seed=sd, **k).reshape(n, n); arc = np.hypot(x - .62, y + .35); wipe = ss(np.sin(arc * 70 + 2 * f(5, 3, 8)), .2, 1.) * ss(np.abs(arc - .95), .28, .10); drop = ss(f(46, 2, 9), .52, .60) - .8 * ss(f(46, 2, 9), .60, .70); r = rng('shelf'); ring = np.zeros((n, n))
+    for cx, cy, q, a in ((.80, .30, .072, .8), (.755, .36, .070, .45), (.24, .74, .060, .5)): d = np.hypot(x - cx, (y - cy) * .89) + .002 * f(9, 3, 11); ring += a * np.exp(-((d - q) / .0035) ** 2) * ss(f(6, 3, 12), -.45, .25)
+    sc = np.zeros((n, n), np.float32)
+    for _ in range(46): p = r.uniform(0, n, 2); t = r.normal(np.pi / 2, .35); L = r.exponential(90) + 20; cv2.line(sc, tuple(int(v) for v in p), tuple(int(v) for v in p + L * np.array([np.cos(t), np.sin(t)])), float(r.uniform(.2, .8)), 1, cv2.LINE_AA)
+    edge = ss(np.abs(x - .5), .40, .50) + .8 * ss(y, .12, 0); k = w + .10 * f(3.5, 5, 7) + .10 * drop + .12 * edge * (.5 + f(12, 4, 6)) + .2 * ring; T_ = lambda a: {'type': 'bitmap', 'bitmap': mi.Bitmap(np.clip(a, .05, .95).astype(np.float32)[..., None] if np.ndim(a) == 2 else np.clip(a, 0, 1).astype(np.float32)), 'raw': True, 'wrap_mode': 'clamp'}
+    col = np.array([.135, .155, .162]) * (1 + .10 * f(4, 4, 21) + .16 * drop - .10 * wipe + .30 * edge * (.4 + f(12, 4, 6)))[..., None]; col = mixc(col, np.array([.25, .215, .165]), np.clip(.55 * ring, 0, 1))
+    return Mat(raw={'type': 'blendbsdf', 'weight': T_(k), 'a': {'type': 'thindielectric', 'int_ior': 1.5, 'specular_reflectance': {'type': 'rgb', 'value': [.10, .10, .105]}, 'specular_transmittance': {'type': 'rgb', 'value': [.90, .955, .945]}}, 'b': {'type': 'twosided', 'bsdf': {'type': 'principled', 'base_color': T_(col), 'roughness': T_(.080 + .035 * f(9, 4, 5) + .05 * wipe + .10 * np.clip(ring + drop, 0, 1) - .06 * sc), 'specular': 1.}}}, uv=1.)
+# the refrigerator cavity from the shelf upwards: one painted shell. s = arclength from (+x0, CY0) up the wall, across the ceiling and down to (-x0, CY0); d = depth from the front lip
+CX, CY0, CY1, CZF, CZB = .250, 1.05, 1.885, -.045, -.56; LEDGES = (1.16, 1.235, 1.31, 1.385, 1.46, 1.535, 1.61, 1.685, 1.76); CS = 2 * (CY1 - CY0) + 2 * CX
+def cav(s_, d, off=0.):
+    """(arclength, depth, offset into the cavity) -> world points; sharp-cornered twin of the liner."""
+    h = CY1 - CY0; s_, d = np.asarray(s_, float), np.asarray(d, float); x = np.clip(CX - (s_ - h), -CX, CX); y = np.where(s_ < h, CY0 + s_, np.where(s_ < h + 2 * CX, CY1, CY1 - (s_ - h - 2 * CX))); nx = np.where(s_ < h, -1., np.where(s_ < h + 2 * CX, 0., 1.)); return np.stack([x + nx * off, y - (nx == 0) * off, np.broadcast_to(CZF - d, x.shape)], -1)
+def _corner(s_): h = CY1 - CY0; return np.minimum(np.abs(s_ - h), np.abs(s_ - h - 2 * CX))
+def _frost_cover(s_, d, seed=61):
+    """0..1 amount of rime: creeps in from the cold rear, sits in the top corners and round the air slots."""
+    s_, d = np.broadcast_arrays(np.asarray(s_, float), np.asarray(d, float)); P = cav(s_, d); y = P[..., 1]; Q = P.reshape(-1, 3); f = lambda q, o, sd, **k: g.fbm(Q, q, o, seed=sd, **k).reshape(s_.shape); return ss(.80 * f(11, 3, seed) + .10 * f(70, 3, seed + 3) + .85 * ss(d, .13, .42) * ss(y, 1.22, 1.80) + .75 * np.exp(-_corner(s_) / .030) * ss(d, .05, .30) + .20 * ss(d, .30, .50) - .74, 0, .75)
+def cavity_mat(W=3072, H=768):
+    """Aged liner paint: grime in the corners, along the lip and under the guides, dried run-down stains, scuffs from sliding shelves, thin rime. Nothing here is lit or baked light."""
+    def f():
+        s_ = (np.arange(W) + .5) / W * CS; d = (np.arange(H) + .5) / H * (CZF - CZB); S_, D = np.meshgrid(s_, d); P = cav(S_, D); y = P[..., 1]; Q = P.reshape(-1, 3); n = lambda q, o, sd, **k: g.fbm(Q, q, o, seed=sd, **k).reshape(H, W); wall = np.abs(P[..., 0]) > CX - 1e-6; r = rng('cavity'); low, fine = n(5, 4, 1), n(70, 3, 2)
+        led = np.min([np.where((y < q - .004), q - .004 - y, 9.) for q in LEDGES], 0); g_ = .50 * np.exp(-_corner(S_) / .018) + .38 * np.exp(-np.abs(D - .003) / .010) + .34 * np.exp(-led / .013) * wall * (D > .08) + .32 * np.exp(-np.clip(y - 1.092, 0, 1) / .013) * wall + .26 * np.exp(-_corner(S_) / .075); g_ = g_ * (.65 + .9 * np.clip(n(18, 4, 3) + .35, 0, 1)) + .14 * ss(low, -.1, .5)
+        st = np.zeros((H, W)); tone = np.zeros((H, W))
+        for i in range(30):
+            sg = i % 2; q = r.choice(LEDGES[1:]) - .006 if i % 3 else r.uniform(1.5, 1.82); d0 = r.uniform(.05, .40) if i % 5 else .066; L = r.uniform(.05, .20); w = r.uniform(.0011, .0034); h = CY1 - CY0; s0 = (q - CY0) if sg else CS - (q - CY0); t = (s0 - S_) if sg else (S_ - s0); k = np.flatnonzero((np.abs(d - d0) < .03)); a, b = k[0], k[-1] + 1; tt = t[a:b]; dz = np.abs(D[a:b] - d0 - .0016 * np.sin(tt * 55 + i) - .0010 * np.sin(tt * 170 + 2 * i)) / (w * (1 + .5 * ss(tt, L * .8, L))); on = ss(tt, 0, .004) * ss(tt, L + .006, L); v = on * (.40 * np.exp(-((dz - 1) / .30) ** 2) + .55 * ss(dz, 1.15, .5) * (.7 + .5 * fine[a:b])) * (.5 + .5 * ss(tt, 0, L)); st[a:b] = np.maximum(st[a:b], v * r.uniform(.45, 1.)); tone[a:b] = np.where(v > .05, i % 3 == 0, tone[a:b])
+        for i in range(9):          # splashes that dried on the walls
+            s0, d0, R0 = r.uniform(.02, .16) if i < 5 else r.uniform(.2, CS - .2), r.uniform(.05, .44), r.uniform(.004, .013); s0 = CS - s0 if i % 2 else s0; q = np.hypot(S_ - s0, D - d0) * (1 + .7 * n(75, 4, 30 + i)); st = np.maximum(st, .42 * np.exp(-((q - R0) / (.16 * R0 + .0005)) ** 2) + .26 * ss(q, R0 * 1.02, R0 * .9))
+        sc = cv2.resize(M.micro('scratch', seed=5), (W, H), interpolation=cv2.INTER_AREA); sc = sc * ss(n(9, 3, 9), .0, .4); fr = _frost_cover(S_, D); ic = n(150, 4, 12, ridged=True); rime = np.clip(fr * (.55 + .55 * ic) + .12 * ss(fr, .25, .50) * ss(n(230, 2, 13), .05, .35), 0, 1)
+        c = np.array([.31, .322, .32]) * (1 + .05 * low + .03 * fine)[..., None]; c = mixc(c, np.array([.32, .305, .255]), .35 * ss(n(3.2, 3, 4), -.1, .5)); c = c * (1 - g_[..., None] * np.array([.80, .90, 1.05])); c = mixc(c, c * np.array([.72, .56, .36]), np.clip(st * (.95 + .9 * tone), 0, 1)); c = mixc(c, np.array([.27, .28, .28]), .40 * sc); c = mixc(c, np.array([.42, .455, .47]), .70 * rime)
+        return dict(c=to_srgb(c).astype(np.float32), r=np.clip(.34 + .10 * (M_ := cv2.resize(M.micro('smudge', seed=3), (W, H))) + .22 * np.clip(g_, 0, 1) + .12 * st - .10 * sc + .30 * rime, .08, .95).astype(np.float32))
+    d = cached(('cavity', 13, W, H), f); return Mat(color=np.asarray(d['c'], np.float32), rough=np.asarray(d['r'], np.float32), uv=1., clamp=True, coat=.15, coat_gloss=.8)
 def frost_film():
     n = 512; y, x = np.mgrid[:n, :n] / n; P = np.c_[x.ravel(), y.ravel(), np.zeros(n * n)]; a = g.fbm(P, 9, 6, seed=3, ridged=True).reshape(n, n); b = g.fbm(P, 60, 4, seed=4).reshape(n, n); return Mat(color=(.92, .95, .98), rough=.6, flat=1., alpha=np.clip(ss(1 - y, .52, 1.) * (ss(a, .35, .95) * .55 + .5 * ss(b, -.1, .5)) * .62, 0, .8).astype(np.float32), uv=1.)
 @functools.lru_cache(None)
@@ -115,10 +145,10 @@ def note(k, p, n=(0, 0, 1), up=(0, 1, 0), s=1., roll=0., curl=.010, seed=0):
 def screens():
     """Atlas with three quiet UI pages: 0 habitat status, 1 galley/food stock, 2 airlock."""
     from .phone import ar; from PIL import ImageFont; W, H = 1536, 512; im = Image.new('RGB', (W, H), (5, 9, 13)); d = ImageDraw.Draw(im); fo = lambda px, w='Medium': ImageFont.truetype(FNT % w, int(px), layout_engine=ImageFont.Layout.BASIC); cy, am, wh, dimc, rd = (92, 196, 214), (244, 190, 40), (206, 216, 222), (52, 78, 92), (232, 74, 50); r = np.random.default_rng(4)
-    def head(x, a, e): d.rectangle((x + 16, 18, x + 24, 62), fill=am); d.text((x + 38, 40), e, font=fo(24, 'Bold'), fill=wh, anchor='lm'); d.text((x + 494, 40), ar(a), font=fo(26, 'SemiBold'), fill=wh, anchor='rm'); d.line((x + 16, 78, x + 496, 78), fill=dimc, width=2)
-    head(0, 'حالة المحطة', 'HABITAT 03')
-    for i, (a, v, k) in enumerate((('O2', '20.9 %', .8), ('CO2', '412 ppm', .3), ('PRESS', '101.3 kPa', .9), ('TEMP', '21.5 C', .55))): y = 122 + i * 48; d.text((20, y), a, font=fo(22), fill=cy, anchor='lm'); d.rounded_rectangle((120, y - 6, 340, y + 6), 6, fill=(18, 32, 40)); d.rounded_rectangle((120, y - 6, 120 + 220 * k, y + 6), 6, fill=cy); d.text((494, y), v, font=fo(22), fill=wh, anchor='rm')
-    P = np.cumsum(r.normal(size=95)) * 4; P -= P.mean(); d.rounded_rectangle((16, 318, 496, 494), 10, outline=dimc, width=2); [d.line((16, 318 + 44 * i, 496, 318 + 44 * i), fill=(16, 28, 36), width=1) for i in range(1, 4)]; d.line([(20 + i * 5, 406 + float(np.clip(v, -70, 70))) for i, v in enumerate(P)], fill=am, width=3)
+    def head(x, a, e, q=24): d.rectangle((x + 16, 18, x + 24 + (q > 30) * 4, 62), fill=am); d.text((x + 38 + (q > 30) * 6, 40), e, font=fo(q, 'Bold'), fill=wh, anchor='lm'); d.text((x + 494, 40), ar(a), font=fo(q + 2, 'SemiBold'), fill=wh, anchor='rm'); d.line((x + 16, 78, x + 496, 78), fill=dimc, width=2)
+    head(0, 'المحطة', 'HABITAT 03', 48)
+    for i, (a, v, k) in enumerate((('O2', '20.9%', .8), ('CO2', '412', .3), ('TEMP', '21.5°', .55))): y = 126 + i * 68; d.text((20, y), a, font=fo(46, 'SemiBold'), fill=cy, anchor='lm'); d.rounded_rectangle((160, y - 9, 330, y + 9), 9, fill=(18, 32, 40)); d.rounded_rectangle((160, y - 9, 160 + 170 * k, y + 9), 9, fill=cy); d.text((494, y), v, font=fo(48, 'SemiBold'), fill=wh, anchor='rm')
+    P = np.cumsum(r.normal(size=95)) * 4; P -= P.mean(); d.rounded_rectangle((16, 318, 496, 494), 10, outline=dimc, width=2); [d.line((16, 318 + 44 * i, 496, 318 + 44 * i), fill=(16, 28, 36), width=1) for i in range(1, 4)]; d.line([(20 + i * 5, 406 + float(np.clip(v, -70, 70))) for i, v in enumerate(P)], fill=am, width=6)
     x = 512; head(x, 'مخزون الطعام', 'GALLEY 02'); d.arc((x + 150, 110, x + 362, 322), -90, 270, fill=(30, 40, 46), width=20); d.arc((x + 150, 110, x + 362, 322), -90, -80, fill=rd, width=20); d.text((x + 256, 204), '0%', font=fo(62, 'Bold'), fill=rd, anchor='mm'); d.text((x + 256, 258), ar('فارغ'), font=fo(30, 'SemiBold'), fill=wh, anchor='mm')
     for i, (a, v) in enumerate((('الثلاجة', '0'), ('المخزن الجاف', '0'), ('المياه', '64%'))): y = 366 + i * 46; d.text((x + 494, y), ar(a), font=fo(26), fill=cy, anchor='rm'); d.text((x + 20, y), v, font=fo(26, 'Bold'), fill=wh if i == 2 else rd, anchor='lm'); d.line((x + 16, y + 23, x + 496, y + 23), fill=(20, 34, 42))
     x = 1024; head(x, 'البوابة الداخلية', 'AIRLOCK A1'); d.rounded_rectangle((x + 176, 108, x + 336, 368), 40, outline=cy, width=6); d.rounded_rectangle((x + 196, 128, x + 316, 348), 28, outline=dimc, width=3); d.ellipse((x + 232, 160, x + 280, 208), outline=cy, width=4); d.text((x + 256, 408), ar('الضغط متعادل'), font=fo(32, 'SemiBold'), fill=(110, 214, 130), anchor='mm'); d.text((x + 256, 460), '101.3 kPa', font=fo(28), fill=wh, anchor='mm'); a = np.asarray(im, np.float32) / 255; return a
@@ -253,7 +283,7 @@ def farside(B):
     x = -1.2; B.a('worktop', g.extrude(g.rrect(.98, .56, .07, 8), .026, .006, 3).rot('x', 90).move(x, .755, 3.12)); B.a('alu', *[g.tube([(x + s * .36, .742, 2.95), (x + s * .36, .40, 3.49)], .013, 14) for s in (-1, 1)], g.box(.90, .05, .03, .006).move(x, .735, 3.42))
     for sx in (-.27, .30): B.a('pad2', g.cyl(.165, .065, .028, 48, seg=6).move(x + sx, .455, 2.56).smooth(50)); B.a('dark', g.cyl(.150, .02, .004, 40).move(x + sx, .415, 2.56)); B.a('alu', g.cyl(.024, .40, .002, 24).move(x + sx, .205, 2.56), g.cyl(.12, .014, .004, 40).move(x + sx, .008, 2.56))
     p, n = at(s_at(1.72), .045); n3 = (0, n[1], n[0]); M_ = g.frame(n3); M_[:3, 3] = (4.2 + .60, p[1], p[0]); B.a('dark', g.box(.86, .52, .030, .010, 3).tf(M_)); c = np.array([4.8, p[1], p[0]]) + np.array(n3) * .0155; B.a('scr', quad(c, n3, (0, 1, 0), .82, .47, (0, .03, 1 / 3, 1.))); 
-    M2 = g.frame(n3); M2[:3, 3] = (-.64, p[1], p[0]); B.a('dark', g.box(.56, .40, .030, .010, 3).tf(M2)); B.a('scr', quad(np.array([-.64, p[1], p[0]]) + np.array(n3) * .0155, n3, (0, 1, 0), .53, .365, (0, .03, 1 / 3, 1.)))
+    M2 = g.frame(n3); M2[:3, 3] = (-.375, p[1], p[0]); B.a('dark', g.box(.56, .40, .030, .010, 3).tf(M2)); B.a('scr', quad(np.array([-.375, p[1], p[0]]) + np.array(n3) * .0155, n3, (0, 1, 0), .53, .365, (0, .03, 1 / 3, 1.)))
     # galley side of the reception: lockers and a padded niche
     B.a('shell2', box(1.83, 5.36, 2.03, 2.10, -.30, .018, .010)); B.a('dark', box(1.83, 5.38, 0, 2.08, -.33, -.05, 0))
     for i, (a, b) in enumerate(((1.835, 2.36), (2.36, 2.885), (4.27, 4.80), (4.80, 5.33))): locker(B, a, b, .06, .78, 0., f'L{(4, 6, 10, 5)[i]}', 'cab', strap=i % 2 == 0); locker(B, a, b, .785, 1.42, 0., f'L{(5, 2, 3, 8)[i]}', 'cabd' if i == 1 else 'cab'); locker(B, a, b, 1.425, 2.03, 0., f'L{(11, 9, 1, 6)[i]}', 'cab')
@@ -282,11 +312,11 @@ def lived_in(B):
     r = rng('lived')
     def on(y, x, h=.021): p, n = at(s_at(y), h); return np.array([x, p[1], p[0]]), np.array([0, n[1], n[0]])
     def pin(k, x, y, roll=0., s=1., i=0, h=.021): p, n = on(y, x, h); m, tp = note(k, p, n, (0, 1, 0), s, roll, .013, i); B.a('paper', m); B.a('tape', *tp)
-    for i, (k, x, y, ro, s) in enumerate((('list', -1.03, 1.78, 2.5, 1.0), ('yel', -1.045, 1.60, -5, 1.), ('photo', -.255, 1.80, -4, 1.25), ('yel2', -.225, 1.67, 6, 1.), ('plan', -.62, 1.44, 1.5, 1.25), ('tick', -.30, 1.545, -3, 1.2), ('card', -.95, 1.44, 4, 1.1), ('list', -1.55, 1.70, -2, 1.1), ('photo', -1.40, 1.84, 5, 1.2))): pin(k, x, y, ro, s, i, .028)
+    for i, (k, x, y, ro, s) in enumerate((('list', -1.03, 1.78, 2.5, 1.0), ('yel', -1.045, 1.60, -5, 1.), ('photo', -.80, 1.80, -4, 1.25), ('yel2', -.80, 1.67, 6, 1.), ('plan', -.56, 1.40, 1.5, 1.15), ('tick', -.30, 1.455, -3, .9), ('card', -.95, 1.44, 4, 1.1), ('list', -1.55, 1.70, -2, 1.1), ('photo', -1.40, 1.84, 5, 1.2))): pin(k, x, y, ro, s, i, .028)
     pn = on(1.05, .60, .0)[0]; [B.a('paper', m) or B.a('tape', *tp) for m, tp in (note('yel', (1.085, 1.12, 3.5585), (0, 0, -1), s=1., roll=-6, seed=3), note('card', (.115, 1.93, 3.5585), (0, 0, -1), s=1., roll=3, seed=4))]
     def cable(pts, rad, k): B.a(k, g.tube(g.catmull(np.array(pts, float), 60), rad, 9))
     W = lambda x, y, h=.03: tuple(on(y, x, h)[0])
-    for i in range(7): x0 = -1.05 + .135 * i + r.uniform(-.03, .03); x1 = x0 + r.uniform(-.25, .25); cable([W(x0, 2.10, .10), W(x0 + .01, 2.02, .045), W(x0 * .5 + x1 * .5 + .04, 1.93 - .03 * (i % 3), .05), W(x1, 1.96, .035), W(x1 + .02, 1.90, .024)], r.uniform(.0028, .0048), ('cblack', 'corange', 'cgrey', 'cblue')[i % 4]); B.a('cblack', g.box(.020, .034, .014, .003).move(*W(x1 + .02, 1.885, .024)))
+    for i in range(7): x0 = -1.05 + .135 * i + r.uniform(-.03, .03); x1 = x0 + r.uniform(-.25, .25); dy = .085 * (i > 3); cable([W(x0, 2.10 + dy / 2, .10), W(x0 + .01, 2.02 + dy, .045), W(x0 * .5 + x1 * .5 + .04, 1.93 - .03 * (i % 3) * (i < 4) + dy, .05), W(x1, 1.96 + dy, .035), W(x1 + .02, 1.90 + dy, .024)], r.uniform(.0028, .0048), ('cblack', 'corange', 'cgrey', 'cblue')[i % 4]); B.a('cblack', g.box(.020, .034, .014, .003).move(*W(x1 + .02, 1.885 + dy, .024)))
     cable([W(-.36, 1.70, .02), W(-.34, 1.45, .05), W(-.42, 1.22, .06), W(-.55, 1.02, .04), W(-.62, .92, .03)], .0045, 'cblack'); cable([W(-.92, 1.72, .02), W(-.96, 1.50, .045), W(-.90, 1.25, .05), W(-1.02, .98, .03)], .0036, 'corange'); cable([W(-1.52, 2.09, .09), W(-1.50, 1.6, .05), W(-1.46, 1.2, .06), W(-1.40, .95, .03)], .0055, 'cgrey')
     # towel over the handrail, elastic net with rolled clothes above the table, headset
     p, n = on(1.075, -.30, .10); X, S_ = np.meshgrid(np.linspace(-.11, .11, 40), np.linspace(0, 1, 60), indexing='ij'); yy = np.where(S_ < .5, p[1] - .34 * (1 - S_ * 2), p[1] - .27 * (S_ * 2 - 1)); zz = np.where(S_ < .5, .018, -.018) * np.clip(np.abs(S_ - .5) * 14, 0, 1); hw = 1 + .06 * np.sin(yy * 21); fold = .011 * np.sin(X * 60 + 2 * np.sin(yy * 9)) * ss(p[1] - yy, .02, .20); top = .018 * np.sqrt(np.clip(1 - (np.abs(S_ - .5) * 14) ** 2, 0, 1)); m = gridm(np.stack([p[0] + X * hw, yy + top, p[2] - zz - fold], -1)); m.UV = None; B.a('towel', m, g.Mesh(m.V + m.N * .002, m.F, m.N), g.Mesh(m.V, m.F[:, ::-1], -m.N))
@@ -318,17 +348,21 @@ FRONTZ = -.004
 def fridge_box():
     """Everything of the refrigerator that does not move."""
     B = Bag(); x0, y0, y1, zb, zf = .250, .16, 1.885, -.56, -.045; e = g.rrect(2 * x0, y1 - y0, .030, 8); cy = (y0 + y1) / 2; n = len(e); zz = np.r_[zf, np.linspace(zf - .01, zb + .03, 8), zb + .03 - .03 * np.sin(np.linspace(.2, np.pi / 2, 6))]; ins = np.r_[np.zeros(9), .03 * (1 - np.cos(np.linspace(.2, np.pi / 2, 6)))]
-    P = np.stack([np.c_[e * (1 - i / np.array([x0, (y1 - y0) / 2])), np.full(n, z)] for i, z in zip(ins, zz)], 1); m = gridm(P, True); m.UV = None; m = m.move(0, cy, 0); c = np.array([0, cy, 0]); m = m if (((c - m.V) * [1, 1, 0]) * m.N).sum(1).mean() > 0 else g.Mesh(m.V, m.F[:, ::-1], -m.N); B.a('liner', m); bk = g.rrect(2 * x0 - .06, y1 - y0 - .06, .02, 6); B.a('liner', g.Mesh(np.c_[bk, np.zeros(n if 0 else len(bk))], g.triangulate(bk), np.tile([0, 0, 1.], (len(bk), 1))).move(0, cy, zb + .0002))
+    for part in (0, 1):                                                                    # upper half (painted shell) and lower half (plain)
+        q = np.r_[[[x0, CY0 - cy]], e[:16], [[-x0, CY0 - cy]]] if part == 0 else np.r_[[[-x0, CY0 - cy]], e[16:], [[x0, CY0 - cy]]]; P = np.stack([np.c_[q * (1 - i / np.array([x0, (y1 - y0) / 2])), np.full(len(q), z)] for i, z in zip(ins, zz)], 1); m = gridm(P); m = m.move(0, cy, 0); c = np.array([0, cy, 0]); m = m if (((c - m.V) * [1, 1, 0]) * m.N).sum(1).mean() > 0 else g.Mesh(m.V, m.F[:, ::-1], -m.N, m.UV)
+        if part: m.UV = None; B.a('linerc', m)
+        else: h = CY1 - CY0; X_, Y_ = m.V[:, 0], m.V[:, 1]; sl = np.where(np.repeat(np.arange(len(q)), len(zz)) <= 8, np.where(X_ > x0 - .031, np.minimum(Y_ - CY0, h) + np.clip(x0 - X_, 0, .03) * .9, h + x0 - X_), np.where(X_ < -x0 + .031, h + 2 * x0 + np.minimum(CY1 - Y_, h) - np.clip(x0 + X_, 0, .03) * .9, h + x0 - X_)); m.UV = np.c_[sl / CS, (CZF - m.V[:, 2]) / (CZF - CZB)]; B.a('cavity', m)
+    bk = g.rrect(2 * x0 - .06, y1 - y0 - .06, .02, 6); B.a('linerc', g.Mesh(np.c_[bk, np.zeros(n if 0 else len(bk))], g.triangulate(bk), np.tile([0, 0, 1.], (len(bk), 1))).move(0, cy, zb + .0002))
     # outer frame (between niche and liner), gasket land, toe grille
     o = g.box(.90, 1.97, .05, .004).move(0, 1.045 + .015, -.030 - .001); B.a('cab', g.diff(o, g.extrude(e, .3).move(0, cy, 0)).smooth(28)); B.a('trim', g.diff(g.extrude(g.rrect(2 * x0 + .020, y1 - y0 + .020, .038, 10), .006, .002), g.extrude(e, .3)).smooth(28).move(0, cy, -.0045)); B.a('dark', box(-.43, .43, .0, .10, -.04, -.02, .003)); [B.a('gun', box(-.40, .40, .022 + .016 * i, .029 + .016 * i, -.021, -.014, .002)) for i in range(4)]
     # back wall: ribbed evaporator cover with air column
     for x in np.linspace(-.20, .20, 21):
-        if abs(x) > .062: B.a('liner', g.box(.0075, 1.46, .008, .0032, 2).move(x, 1.07, zb + .003))
-    B.a('liner', box(-.052, .052, .30, 1.82, zb, zb + .024, .008, 3)); [B.a('dark', box(-.034, .034, y - .0035, y + .0035, zb + .0235, zb + .0246, .0004, 1)) for y0_ in (.78, 1.08, 1.40, 1.72) for y in (y0_, y0_ + .014, y0_ + .028)]
+        if abs(x) > .062: B.a('linerc', g.box(.0075, 1.46, .008, .0032, 2).move(x, 1.07, zb + .003))
+    B.a('linerc', box(-.052, .052, .30, 1.82, zb, zb + .024, .008, 3)); [B.a('dark', box(-.034, .034, y - .0035, y + .0035, zb + .0235, zb + .0246, .0004, 1)) for y0_ in (.78, 1.08, 1.40, 1.72) for y in (y0_, y0_ + .014, y0_ + .028)]
     # shelf rails and glass shelves
     sy = list(SHELVES)
     for y in sy + [.425]:
-        B.a('liner', *[box(s * x0, s * (x0 - .013), y - .020, y - .008, zb + .02, -.075, .004, 2) for s in (-1, 1)]); g_ = [quad((0, y, (zb - .075) / 2 + .012), (0, 1, 0), (0, 0, -1), 2 * x0 - .016, .43)]; B.a('clearf' if y == .605 else 'satin' if y == SHELVES[-1] else 'glassf', *g_); q = quad((0, y + .0012, (zb - .075) / 2 - .01), (0, 1, 0), (0, 0, -1), 2 * x0 - .03, .42); B.a('frostfilm', *([q] if y != SHELVES[-1] else [])); B.a('edge', box(-x0 + .008, x0 - .008, y - .0045, y + .0002, -.0935, -.0925, 0)); B.a('trim', box(-x0 + .006, x0 - .006, y - .013, y + .0035, -.092, -.079, .003, 3), box(-x0 + .010, x0 - .010, y - .006, y + .012, zb + .020, zb + .026, .002, 1))
+        B.a('linerc', *[box(s * x0, s * (x0 - .013), y - .020, y - .008, zb + .02, -.075, .004, 2) for s in (-1, 1)]); g_ = [quad((0, y, (zb - .075) / 2 + .012), (0, 1, 0), (0, 0, -1), 2 * x0 - .016, .43)]; B.a('clearf' if y == .605 else 'satin' if y == SHELVES[-1] else 'glassf', *g_); q = quad((0, y + .0012, (zb - .075) / 2 - .01), (0, 1, 0), (0, 0, -1), 2 * x0 - .03, .42); B.a('frostfilm', *([q] if y != SHELVES[-1] else [])); B.a('edge', box(-x0 + .008, x0 - .008, y - .0045, y + .0002, -.0935, -.0925, 0)); B.a('trim', box(-x0 + .006, x0 - .006, y - .013, y + .0035, -.092, -.079, .003, 3), box(-x0 + .010, x0 - .010, y - .006, y + .012, zb + .020, zb + .026, .002, 1))
     # crisper drawers (two) + wide chiller
     def drawer(xa, xb, ya, yb, zf_=-.088):
         t = .0028; zb_ = zb + .05; B.a('clear', box(xa, xb, ya, ya + t, zb_, zf_, 0), box(xa, xa + t, ya, yb, zb_, zf_, 0), box(xb - t, xb, ya, yb, zb_, zf_, 0), box(xa, xb, ya, yb, zb_, zb_ + t, 0)); B.a('clearf', box(xa, xb, ya, yb, zf_ - .004, zf_, .0015, 2)); B.a('liner', box(xa - .002, xb + .002, yb - .022, yb + .003, zf_ - .010, zf_ + .012, .005, 3)); c = (xa + xb) / 2; B.a('linerd', box(c - .06, c + .06, yb - .017, yb - .006, zf_ + .011, zf_ + .0135, .001, 1))
@@ -337,17 +371,28 @@ def fridge_box():
     n1, n2 = 260, 520; X, Y = np.meshgrid(np.linspace(-x0 + .012, x0 - .012, n1), np.linspace(.20, 1.84, n2), indexing='ij'); Q = np.c_[X.ravel(), Y.ravel(), np.zeros(X.size)]; f = g.fbm(Q, 5.5, 5, seed=61).reshape(X.shape); f2 = g.fbm(Q, 120, 4, seed=62, ridged=True).reshape(X.shape); f3 = g.fbm(Q, 420, 2, seed=63).reshape(X.shape); slot = max_exp(X, Y); cov = f * 1.2 + .55 * ss(np.abs(X), .12, .235) + .35 * ss(Y, .75, .25) + .95 * slot - .30; h = ss(cov, 0, .5); H_ = h * (.0085 + .0095 * f2 + .0030 * f3); P = np.stack([X, Y, zb + .0065 + H_ - .012 * (cov < .02)], -1); fm = gridm(P); fm.UV = None; fm = fm if fm.N[:, 2].mean() > 0 else g.Mesh(fm.V, fm.F[:, ::-1], -fm.N); k = (h.ravel()[fm.F] > .015).any(1); fm = g.Mesh(fm.V, fm.F[k], fm.N); B.a('frost', fm)
     # empty shelf guides moulded into the side walls (rounded ledges with a stop at the front), slim support columns, condensation
     for sg in (-1, 1):
-        for y in (1.16, 1.235, 1.31, 1.385, 1.46, 1.535, 1.61, 1.685, 1.76): B.a('liner', box(sg * (x0 + .004), sg * (x0 - .011), y - .0055, y + .0055, zb + .03, -.128, .0052, 5), box(sg * (x0 + .004), sg * (x0 - .013), y + .002, y + .013, -.137, -.126, .0045, 4))
+        for i, y in enumerate(LEDGES):
+            B.a('linerc', box(sg * (x0 + .004), sg * (x0 - .011), y - .0055, y + .0055, zb + .03, -.140, .0052, 5), box(sg * (x0 + .004), sg * (x0 - .013), y + .002, y + .013, -.149, -.138, .0045, 4))
+            if i % 4 == 0: screw(B, (sg * (x0 - .0004), y + .021, -.158), (-sg, 0, 0), i * 40 + 20 * sg)
+        # condensate channel: two beads with a dark gully between them, down the wall behind the lamp column and into a weep hole over the shelf
+        B.a('linerc', *[box(sg * (x0 + .002), sg * (x0 - .0032), 1.118, 1.850, z - .0014, z + .0014, .0014, 3) for z in (-.1010, -.1130)]); B.a('linerd', box(sg * (x0 + .002), sg * (x0 - .0004), 1.118, 1.850, -.1118, -.1022, 0)); B.a('dark', g.cyl(.0034, .0016, .0005, 20, 'x').move(sg * (x0 - .0006), 1.124, -.107)); screw(B, (sg * (x0 - .0004), 1.846, -.090), (-sg, 0, 0), 35); screw(B, (sg * (x0 - .0004), 1.128, -.090), (-sg, 0, 0), 80)
+    # ceiling: raised evaporator cover with a rolled edge, intake slots, sensor pip and four screws, and the drip channel in front of it
+    cv_ = g.extrude(g.rrect(.330, .205, .022, 8), .006, .0028, 3).rot('x', 90).smooth(40).move(0, y1 - .0022, -.350); B.a('linerc', cv_); B.a('dark', *[box(-.100, .100, y1 - .0056, y1 - .0050, z - .0024, z + .0024, 0) for z in np.linspace(-.420, -.300, 11)]); [screw(B, (x, y1 - .0053, z), (0, -1, 0), 50 * x * 100 + 900 * z) for x in (-.148, .148) for z in (-.435, -.265)]; B.a('linerd', g.cyl(.0055, .016, .003, 20, 'y').move(.128, y1 - .012, -.352)); B.a('linerc', *[box(-.232, .232, y1 - .0040, y1 + .002, z - .0014, z + .0014, .0014, 3) for z in (-.2130, -.2010)]); B.a('linerd', box(-.232, .232, y1 - .0005, y1 + .002, -.2118, -.2022, 0))
+    # rime with real relief on the rear of the walls and of the ceiling
+    n1, n2 = 900, 230; S_, D = np.meshgrid(np.linspace(.05, CS - .05, n1), np.linspace(.10, .50, n2), indexing='ij'); fc = _frost_cover(S_, D); h = ss(fc, .30, 1.) * ss(D, .20, .36); Q = cav(S_, D); q3 = Q.reshape(-1, 3); f2 = g.fbm(q3, 120, 4, seed=62, ridged=True).reshape(S_.shape); f3 = g.fbm(q3, 420, 2, seed=63).reshape(S_.shape); lift = h * (.0012 + .0034 * np.clip(f2 + .3, 0, 1.3) + .0012 * f3) - .0010 * (h < .02) - .0004; fm = gridm(cav(S_, D, lift)); fm.UV = None; c = np.array([0, 1.4, 0]); fm = fm if (((c - fm.V) * [1, 1, 0]) * fm.N).sum(1).mean() > 0 else g.Mesh(fm.V, fm.F[:, ::-1], -fm.N); k = (h.ravel()[fm.F] > .02).any(1); B.a('frost', g.Mesh(fm.V, fm.F[k], fm.N))
     B.a('dew', _dew(x0, y1)); lip = g.rrect(2 * x0 + .004, y1 - y0 + .004, .032, 10); lip = np.c_[lip, 0 * lip[:, 0]] + [0, cy, -.036]; B.a('gasket', *[g.tube(lip + [0, 0, q], .0034, 8, closed=True) for q in (-.0055, 0, .0055)])          # ribbed rubber lip round the opening
     # lamps: one diffuser across the ceiling, one column in each side wall next to the gasket
-    B.a('led_fridge', box(-.175, .175, y1 - .0045, y1 - .001, -.170, -.115, .001, 1)); [B.a('led_fridge', box(s * x0, s * (x0 - .0032), .24, 1.80, -.0800, -.0610, .0014, 2)) for s in (-1, 1)]; [B.a('liner', box(s * (x0 + .002), s * (x0 - .0055), .23, 1.81, z - .0030, z + .0030, .0022, 3)) for s in (-1, 1) for z in (-.0835, -.0575)]; B.a('liner', box(-.19, .19, y1 - .010, y1, -.180, -.172, .002, 2), box(-.19, .19, y1 - .010, y1, -.113, -.105, .002, 2)); B.a('linerd', g.cyl(.020, .012, .003, 32, 'y').move(.215, y1 - .006, -.14)); B.a('gun', *[box(-.435, -.36, y - .025, y + .025, -.006, .004, .003) for y in (.13, 1.98)]); return B
+    B.a('led_fridge', box(-.175, .175, y1 - .0045, y1 - .001, -.170, -.115, .001, 1)); [B.a('led_side', box(s * x0, s * (x0 - .0032), .24, 1.80, -.0800, -.0610, .0014, 2)) for s in (-1, 1)]; [B.a('linerc', box(s * (x0 + .002), s * (x0 - .0055), .23, 1.81, z - .0030, z + .0030, .0022, 3)) for s in (-1, 1) for z in (-.0835, -.0575)]; B.a('linerc', box(-.19, .19, y1 - .010, y1, -.180, -.172, .002, 2), box(-.19, .19, y1 - .010, y1, -.113, -.105, .002, 2), *[box(s * .176, s * .206, y1 - .0075, y1 + .001, -.176, -.109, .003, 3) for s in (-1, 1)]); [screw(B, (s * .191, y1 - .0077, -.1425), (0, -1, 0), 70 * s) for s in (-1, 1)]; B.a('linerd', g.cyl(.020, .012, .003, 32, 'y').move(.215, y1 - .006, -.14)); B.a('gun', *[box(-.435, -.36, y - .025, y + .025, -.006, .004, .003) for y in (.13, 1.98)]); return B
+def screw(B, p, n, a=0.):
+    """Small stainless cross-head screw with a shadowed recess around it."""
+    T_ = _o(p, n) @ g.R('y', a); B.a('dark', g.cyl(.0052, .0005, 0, 20).tf(T_)); B.a('steel', g.cyl(.0042, .0016, .0007, 20, seg=2).move(y=.0006).tf(T_)); B.a('dark', *[g.box(.0052 if k else .0010, .0004, .0010 if k else .0052, 0).move(y=.0013).tf(T_) for k in (0, 1)])
 def _dew(x0, y1):
     """Condensation: beads on the side walls and on the glass edge, denser near the cold ledges, some of them running down."""
     r = rng('dew'); o = []; th = np.linspace(0, 2 * np.pi, 11)[:-1]; ring = lambda q: np.c_[np.cos(th) * q, np.sin(th) * q]; base = np.r_[np.c_[ring(1.), np.zeros(10)], np.c_[ring(.82), np.full(10, .32)], np.c_[ring(.45), np.full(10, .52)], [[0, 0, .58]]]; F = []
     for k in (0, 1): i = np.arange(10); j = (i + 1) % 10; F += [np.c_[i + 10 * k, j + 10 * k, j + 10 * k + 10], np.c_[i + 10 * k, j + 10 * k + 10, i + 10 * k + 10]]
     F = np.concatenate(F + [np.c_[np.arange(10) + 20, (np.arange(10) + 1) % 10 + 20, np.full(10, 30)]]); V = []; n = 0
     for sg in (-1, 1):
-        y, z = r.uniform(.84, y1 - .01, 5200), r.uniform(-.50, -.050, 5200); q = g.fbm(np.c_[y, z, np.full(5200, sg * 3.)], 9, 4, seed=91); k = r.uniform(size=5200) < np.clip(.30 + 1.5 * q, 0, 1) * (np.abs(z + .0705) > .017); y, z = y[k], z[k]; rad = np.clip(r.lognormal(-7.15, .42, len(y)), .0003, .0021); run = np.where((r.uniform(size=len(y)) < .05) & (rad > .0009), r.uniform(2, 7, len(y)), r.uniform(1., 1.35, len(y)))
+        y, z = r.uniform(.84, y1 - .01, 5200), r.uniform(-.50, -.050, 5200); q = g.fbm(np.c_[y, z, np.full(5200, sg * 3.)], 9, 4, seed=91); k = r.uniform(size=5200) < np.clip(-.10 + 1.1 * q, 0, .45) * (np.abs(z + .0705) > .017); y, z = y[k], z[k]; rad = np.clip(r.lognormal(-7.45, .36, len(y)), .0003, .0014); run = np.where((r.uniform(size=len(y)) < .05) & (rad > .0009), r.uniform(2, 7, len(y)), r.uniform(1., 1.35, len(y)))
         P = np.stack([np.full((len(y), 31), sg * x0) - sg * base[None, :, 2] * rad[:, None] * .9, y[:, None] + base[None, :, 1] * (rad * run)[:, None], z[:, None] + base[None, :, 0] * rad[:, None]], -1); V.append(P.reshape(-1, 3)); f = (F if sg > 0 else F[:, ::-1]); o.append((np.arange(len(y))[:, None, None] * 31 + f[None]).reshape(-1, 3) + n); n += len(y) * 31
     m = g.Mesh(np.concatenate(V), np.concatenate(o)); fn = m.fn(); c = m.V[m.F].mean(1); return (m if (fn[:, 0] * -np.sign(c[:, 0])).mean() > 0 else g.Mesh(m.V, m.F[:, ::-1])).smooth(80)
 def max_exp(X, Y): return np.max([np.exp(-((X / .11) ** 2 + ((Y - y) / .07) ** 2)) for y in (.80, 1.09, 1.42, 1.74)], 0)
@@ -437,31 +482,56 @@ LED = {'led_cove': (26, 18.5, 10.5), 'led_rib': (22, 15.6, 8.8), 'led_floor': (2
 FRIDGE_LED = np.array([38., 49., 59.])
 def strips(light):
     import mitsuba as mi; e = (np.array(list(LED.values())) * light)[None].astype(np.float32); return Mat(color=(.7, .7, .7), rough=.5, uv=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap(e), 'raw': True, 'wrap_mode': 'clamp'})
-def fridge_parts(open_=1., lamp=1.):
-    """Refrigerator alone (same coordinates), e.g. for macro shots."""
-    bx, dr = _fridge(); a = float(np.clip(open_, 0, 1)); out = []; T_ = door_tf(a); on = lamp * float(a > .015)
-    for k, v in bx.items(): out.append((g.join(v), k))
+SIDE_LED = .42          # the two lamp columns next to the lip, relative to the ceiling lamp
+def fridge_parts(open_=1., lamp=1., cut=False):
+    """Refrigerator alone (same coordinates), e.g. for macro shots. cut=True: only what the camera inside it can see (upper compartment, without the rear wall)."""
+    bx, dr = _fridge(); a = float(np.clip(open_, 0, 1)); out = []; T_ = door_tf(a); on = lamp * float(a > .015); see = lambda x: not cut or (x.V[:, 1].max() > 1.02 and x.V[:, 2].max() > -.50)
+    for k, v in bx.items(): v = [x for x in v if see(x)]; v and out.append((g.join(v), k))
     for k, v in dr.items(): out.append((g.join(v).tf(T_), k))
     res = []
-    for m, k in out: k = ALIAS.get(k, k); res.append((m, glow(tuple(FRIDGE_LED * on)) if on > 0 else mat('led_off')) if k == 'led_fridge' else (pal(k, m), mat('pal')) if k in PAL else (m, mat(k)))
+    for m, k in out: k = ALIAS.get(k, k); res.append((m, glow(tuple(FRIDGE_LED * on * (SIDE_LED if k == 'led_side' else 1.))) if on > 0 else mat('led_off')) if k in ('led_fridge', 'led_side') else (pal(k, m), mat('pal')) if k in PAL else (m, mat(k)))
     return res
+CUT = {'shell', 'shell2', 'pad', 'pad2', 'floor', 'cab', 'dark'}          # large surfaces that keep bouncing light when they are out of frame
+def _static_cut():
+    """The set as the camera inside the refrigerator needs it: everything in its field of view (with margin for the move), beyond that only the big surfaces and the lamps of the neighbouring bays."""
+    def f():
+        d = {}
+        for k, m in _static().items():
+            c = m.V[m.F].mean(1); z = c[:, 2] + 1.49; see = (np.abs(c[:, 0] - .02) < .225 * z + .10) & (c[:, 1] < 1.56 + .335 * z + .10) & (c[:, 1] > 1.56 - .475 * z - .10) & (z > 1.3); keep = see | ((np.abs(c[:, 0]) < 2.45) & (k in CUT or k.startswith('led_')))
+            if not keep.any(): continue
+            u, inv = np.unique(m.F[keep], return_inverse=True); d[k + '|V'], d[k + '|F'], d[k + '|N'] = m.V[u], inv.reshape(-1, 3).astype(np.int32), m.N[u]
+            if m.UV is not None: d[k + '|U'] = m.UV[u]
+        return d
+    d = cached(('cut', V, v_up(), 2), f); return {k[:-2]: g.Mesh(d[k], d[k[:-1] + 'F'], d[k[:-1] + 'N'], d.get(k[:-1] + 'U')) for k in d if k.endswith('|V')}
+def _add_static(scene, parts, light):
+    sm = strips(light) if light > 0 else None; keys = list(LED)
+    for k, m in parts.items():
+        if k == 'led_ceil': scene.add(m, glow(tuple(np.array(CEIL) * light)) if light > 0 else mat('led_off'))
+        elif k in LED: scene.add(g.Mesh(m.V, m.F, m.N, np.tile([(keys.index(k) + .5) / len(keys), .5], (len(m.V), 1))), sm) if light > 0 else scene.add(m, mat('led_off'))
+        elif k == 'scr': scene.add(m, screen_mat(round(light, 1)))
+        else: put(scene, k, m)
+@functools.lru_cache(2)
+def _cut_objects(light):
+    """The cut set as finished renderer meshes: they do not change during the shot, so later frames reuse them."""
+    from ..rendering.render import Scene, to_mi; S = Scene(); _add_static(S, _static_cut(), light); return [to_mi(g.join(ms), mt, 900 + i) for i, (mt, ms) in enumerate(S.items.values())]
+def build_cut(scene, fridge_open=1., light=1., lamp=1., view=None, view_gain=1., view_at=None):
+    """Light version of build() for the camera inside the refrigerator: same place, a third of the triangles, static part converted once per process."""
+    for i, o in enumerate(_cut_objects(light)): scene.light(f'set{i}', o)
+    scene.add_parts(fridge_parts(fridge_open, lamp, True)); _window(scene, view, view_gain, view_at); return scene
+def _window(scene, view, view_gain, view_at):
+    im = mars_plate() if view is None else np.asarray(view, np.float32); import mitsuba as mi; w = 9.6; k = .5 * (1 - 3.6 / (w * im.shape[0] / im.shape[1])); q = quad((WINDOW['center'][0] + .6, 1.36, 3.6 + 4.2), (0, 0, -1), (0, 1, 0), w, 3.6, (0, k + .03, 1, 1 - k + .03))
+    if view_at is not None: uc, vc, x, y, w = view_at; h_ = w * im.shape[0] / im.shape[1]; q = quad((x + (uc - .5) * w, y + (vc - .5) * h_, 7.8), (0, 0, -1), (0, 1, 0), w, h_)
+    scene.add(q, Mat(color=(0, 0, 0), rough=1., uv=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap((im * view_gain).astype(np.float32)), 'raw': True, 'wrap_mode': 'clamp'}))
 def build(scene, t=0., fridge_open=1., door_open=0., light=1., sun=1., view=None, plants=True, view_gain=5.5, lamp=1., view_at=None):
     """Adds the whole set to `scene` (geometry, practical lamps, window plate, sun). fridge_open/door_open 0..1 are the animated controls; t adds a very slight lamp flicker (<1 %). view_gain = brightness of the window picture (5.5 = overexposed daylight; ~1.5 keeps the Mars hills readable at night-look exposures). lamp = refrigerator lamp level. view_at = (u, v from the top, x, y, width m): that point of the picture is hung at x, y."""
     fl = 1 + .006 * np.sin(t * 17.3) * np.sin(t * 5.1)
-    sm = strips(light * fl) if light > 0 else None; keys = list(LED)
-    for k, m in _static().items():
-        if k == 'led_ceil': scene.add(m, glow(tuple(np.array(CEIL) * light * fl)) if light > 0 else mat('led_off'))
-        elif k in LED: scene.add(g.Mesh(m.V, m.F, m.N, np.tile([(keys.index(k) + .5) / len(keys), .5], (len(m.V), 1))), sm) if light > 0 else scene.add(m, mat('led_off'))
-        elif k == 'scr': scene.add(m, screen_mat(round(light, 2)))
-        else: put(scene, k, m)
+    _add_static(scene, _static(), light * fl)
     scene.add_parts(fridge_parts(fridge_open, lamp)); o = float(np.clip(door_open, 0, 1)); D = g.T(X1 + .112, DOOR['center'][1], DOOR['center'][2] + 1.12 * smoother(o, .10, 1.)) @ g.R('y', -90)
     for k, v in airlock_door(o).items(): put(scene, k, (g.join(v) if k == 'label' or k == 'glass' else g.join([g.Mesh(x.V, x.F, x.N) for x in v])).tf(D))
     props(scene)
     if plants: greenery(scene)
     if sun > 0 or view is not None:
-        im = mars_plate() if view is None else np.asarray(view, np.float32); import mitsuba as mi; w = 9.6; k = .5 * (1 - 3.6 / (w * im.shape[0] / im.shape[1])); q = quad((WINDOW['center'][0] + .6, 1.36, 3.6 + 4.2), (0, 0, -1), (0, 1, 0), w, 3.6, (0, k + .03, 1, 1 - k + .03))
-        if view_at is not None: uc, vc, x, y, w = view_at; h_ = w * im.shape[0] / im.shape[1]; q = quad((x + (uc - .5) * w, y + (vc - .5) * h_, 7.8), (0, 0, -1), (0, 1, 0), w, h_)
-        scene.add(q, Mat(color=(0, 0, 0), rough=1., uv=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap((im * view_gain).astype(np.float32)), 'raw': True, 'wrap_mode': 'clamp'})); scene.sun(SUN, np.array([74., 54., 35.]) * sun, 'habsun')
+        _window(scene, view, view_gain, view_at); scene.sun(SUN, np.array([74., 54., 35.]) * sun, 'habsun')
     return scene
 def fridge_cam(focal=35): from ..rendering.render import Camera; return Camera((.46, 1.66, 2.30), (-.04, 1.12, -.2), focal, fstop=4, focus=2.3)
 def wide_cam(focal=18, aft=False):

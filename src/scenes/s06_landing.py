@@ -22,10 +22,10 @@ def craft(t):
 AHEAD = A([np.sin(np.radians(VIEW)), 0, np.cos(np.radians(VIEW))]); RIGHT = A([-AHEAD[2], 0, AHEAD[0]])         # ground axes of the view
 def cam(t):
     from ..rendering.render import Camera
-    k = smooth(t, -.5, 3.); return Camera(-AHEAD * (7.30 - .42 * k) + RIGHT * -.14 + [0, .42 + .02 * k, 0], RIGHT * -.08 + A([0, 1.72 - .20 * k, 0]), 33.4, fstop=11., focus=6.4)
+    k = smooth(t, -.5, 3.); q = 1 - smoother(t, -.6, 2.3); e = smoother(t, 1., 2.8); return Camera(-AHEAD * (7.22 - .15 * k + .22 * e) + RIGHT * -.14 + [0, .47 + .02 * k, 0], RIGHT * (-.225 + .04 * e) + A([0, 1.00 + .42 * q, 0]), 39., fstop=11., focus=6.4)          # the lens follows the descent, but slower than the ship, and gives way a little (e) while the legs take the weight, so the nose keeps its air at the right edge
 # ================================================================== landing pad seen from 0.4 m: chipped slabs, anchors, sand, painted ring
 RING, FLUSH = 4.45, 3.62                                                          # radius of the yellow ring (as painted in mars.py) and of the flush lights
-PV = 'v7'                                                                         # version of the cached pad pieces
+PV = 'v8'                                                                         # version of the cached pad pieces
 def _baked(name, fn):
     from ..environments import mars
     p = f'{mars.CACHE}/landing_{name}_{PV}.npz'; os.makedirs(mars.CACHE, exist_ok=True)
@@ -42,7 +42,7 @@ def _aggregate(n=2048, s=300):
 def _maps():
     from ..environments import mars; from ..rendering.materials import srgb
     import cv2; a = _baked('aggregate', _aggregate)['a'].astype(np.float32) / [110, 255, 255]; L = lambda n, s: (lambda q: q / q.mean())(srgb(mars._img(n, 'diff', s)) @ np.array([.3, .5, .2])); w = L('concrete_floor_painted', 1024); w = np.argsort(np.argsort(cv2.GaussianBlur(w.astype(np.float32), (0, 0), .7).ravel())).reshape(w.shape) / w.size
-    return dict(mars._tx(), agg=mars._t2(a[..., 0]), aggn=mars._t2(a[..., 1:]), brush=mars._t2(L('brushed_concrete', 1024)), wear=mars._t2(w), sc=mars._t2(L('red_sand', 2048)), sn=mars._t2(mars._img('red_sand', 'nor_gl', 2048)[..., :2]), gn=mars._t2(mars._img('sandy_gravel', 'nor_gl', 2048)[..., :2]))
+    return dict(mars._tx(), agg=mars._t2(a[..., 0]), aggn=mars._t2(a[..., 1:]), brush=mars._t2(L('brushed_concrete', 1024)), wear=mars._t2(w), grime=mars._t2(_baked('grime', _grime)['a'].astype(np.float32) / 255), sc=mars._t2(L('red_sand', 2048)), sn=mars._t2(mars._img('red_sand', 'nor_gl', 2048)[..., :2]), gn=mars._t2(mars._img('sandy_gravel', 'nor_gl', 2048)[..., :2]))
 def _slab(p):
     """Slab under a hit: distance to the joint, random 0..1, centre x z."""
     from ..environments.mars import HEX as a; from drjit import floor, round, abs, maximum, select, sin
@@ -62,17 +62,17 @@ def _sand():
 def _padmat():
     """Dark sintered aggregate, soot and blast streaks from the engines, chipped markings, dust that lies in the pores and along the joints."""
     from ..environments import mars; from ..rendering.materials import Mat, srgb; import mitsuba as mi, drjit as dr
-    _maps(); ex = lambda x: mi.Color3f(*[float(v) for v in x]); S = mars._smr; BASE, WHITE, YELLOW = srgb('#634B3C'), (.56, .535, .48), (.55, .300, .018); P = lambda p, s: mi.Point2f(p.x, p.z) / s
+    _maps(); ex = lambda x: mi.Color3f(*[float(v) for v in x]); S = mars._smr; BASE, WHITE, YELLOW = srgb('#634B3C'), (.56, .535, .48), (.55, .300, .018); P = lambda p, s: mi.Point2f(p.x, p.z) / s; dirt = lambda p, ac: _maps()['grime'].eval(mi.Point2f((p.z - float(LENS[2])) / 17.6 + .5, (p.x - float(LENS[0])) / 17.6 + .5), ac)[0] * dr.select(dr.maximum(dr.abs(p.x - float(LENS[0])), dr.abs(p.z - float(LENS[2]))) < 8.7, 1., 0.)
     def loc(p): e, h, cx, cz = _slab(p); a = dr.floor(h * 6) * 1.0471976 + .35; c, s = dr.cos(a), dr.sin(a); x, z = p.x - cx, p.z - cz; return e, h, mi.Point2f(x * c + z * s, z * c - x * s), c, s
     def rays(p, T, ac): th = dr.atan2(p.x, p.z); r = dr.sqrt(p.x * p.x + p.z * p.z); return r, T['noise'].eval(mi.Point2f(th * 1.27324, r * .030 + .2), ac)[0], T['noise'].eval(mi.Point2f(th * 3.81972 + .3, r * .055), ac)[0]          # thin streaks away from the touch-down point (whole turns fit the tile)
     def col(si, ac=True):
         T = _maps(); p = si.p; e, h, q, _, _ = loc(p); g_ = T['agg'].eval(q / 1.25 + h * 7.3, ac)[0]; b = T['brush'].eval(q / 2.3 + h * 3.1, ac)[0]; n, n2, n4 = (T['noise'].eval(P(p, s), ac)[0] for s in (3.7, .61, .083)); w = T['wear'].eval(mars._rot(p, .7, 1.45), ac)[0]; r, s1, s2 = rays(p, T, ac)
-        c = ex(BASE) * dr.power(dr.maximum(g_, .05), 1.7) * dr.power(dr.maximum(b, .1), .75) * (.72 + .46 * h) * dr.clip(1 + .05 * n4 + .07 * n2, .7, 1.3); k = T['crack'].eval(mars._rot(p, 1.9, 1.35), ac)[0]; c *= 1 - .62 * S(.72, .45, k) * S(-.1, .9, n + .5 * n2) - .40 * S(.75, 1.7, n2 + .35 * n4) * (.6 + .4 * h); band = lambda x, w: S(w + .007, w - .007, dr.abs(x)); lane = band(p.x, .10) * dr.select((r > 9.1) & (p.z > 0) & (p.z - 1.6 * dr.floor(p.z / 1.6) < .95), 1., 0.)
+        c = ex(BASE * 1.5) * dr.power(dr.maximum(g_, .05), 1.7) * dr.power(dr.maximum(b, .1), .75) * (.72 + .46 * h) * dr.clip(1 + .05 * n4 + .07 * n2, .7, 1.3); k = T['crack'].eval(mars._rot(p, 1.9, 1.35), ac)[0]; c *= 1 - .62 * S(.72, .45, k) * S(-.1, .9, n + .5 * n2) - .40 * S(.75, 1.7, n2 + .35 * n4) * (.6 + .4 * h); band = lambda x, w: S(w + .007, w - .007, dr.abs(x)); lane = band(p.x, .10) * dr.select((r > 9.1) & (p.z > 0) & (p.z - 1.6 * dr.floor(p.z / 1.6) < .95), 1., 0.)
         a8 = dr.atan2(p.x, p.z) * 4 / np.pi; a8 = (a8 - .5 - dr.round(a8 - .5)) * np.pi / 4 * r; keep = S(.25, .36, w + .07 * n2 + .05 * n + .05 * n4) * S(.012, .030, e + .006 * n4); rel = dr.clip(.45 + .55 * g_, .5, 1.25); film = lambda c, k, x: c + (ex(x) * rel - c) * k * keep * (.80 + .20 * S(.3, .8, g_))
-        c = film(c, dr.maximum(dr.maximum(band(r - 8.55, .27), lane), band(a8, .11) * band(r - 7.35, .55)), WHITE); c = film(c, band(r - RING, .24), YELLOW); s = .88 * dr.exp(-r * r / (6.5 + 2.4 * n + n2)) + .72 * S(.1, 1.7, s1 + .5 * s2) * dr.exp(-r * r / 40.); return c + (ex((.026, .022, .020)) - c) * dr.clip(s, 0, .92)
+        c = film(c, dr.maximum(dr.maximum(band(r - 8.55, .27), lane), band(a8, .11) * band(r - 7.35, .55)), WHITE); c = film(c, band(r - RING, .24), YELLOW); s = .84 * dr.exp(-r * r / (6.5 + 2.4 * n + n2)) + .50 * S(.1, 1.7, s1 + .5 * s2) * dr.exp(-r * r / 40.) + .70 * dirt(p, ac); return c + (ex((.036, .029, .024)) - c) * dr.clip(s, 0, .88)
     def nor(si, ac=True): T = _maps(); e, h, q, c, s = loc(si.p); a = T['aggn'].eval(q / 1.25 + h * 7.3, ac); x, y = (a[0] - .5) * .85, (a[1] - .5) * .85; return mi.Color3f(.5 + x * c + y * s, .5 - x * s + y * c, 1.)
     def dust(si, ac=True):
-        T = _maps(); p = si.p; e, h, q, _, _ = loc(p); g_ = T['agg'].eval(q / 1.25 + h * 7.3, ac)[0]; n, n2, n3 = (T['noise'].eval(P(p, s), ac)[0] for s in (7.3, 1.3, .23)); r, s1, s2 = rays(p, T, ac); q = .16 + .15 * n + .11 * n2 + .07 * n3 + .05 * T['noise'].eval(P(p, .083), ac)[0] + .50 * dr.exp(-dr.maximum(e, 0) / .040) + .20 * dr.exp(-dr.maximum(e, 0) / .17) + .30 * S(8.8, 11.1, r) - .30 * dr.exp(-r * r / 14.) - .18 * s2 * S(1., 3., r) + .55 * (1 - g_) + .12 * (h - .5); return dr.clip(.10 * q + .92 * S(.12, .62, q), .02, .97)
+        T = _maps(); p = si.p; e, h, q, _, _ = loc(p); g_ = T['agg'].eval(q / 1.25 + h * 7.3, ac)[0]; n, n2, n3 = (T['noise'].eval(P(p, s), ac)[0] for s in (7.3, 1.3, .23)); r, s1, s2 = rays(p, T, ac); q = .20 + .15 * n + .11 * n2 + .07 * n3 + .05 * T['noise'].eval(P(p, .083), ac)[0] + .50 * dr.exp(-dr.maximum(e, 0) / .040) + .20 * dr.exp(-dr.maximum(e, 0) / .17) + .30 * S(8.8, 11.1, r) - .30 * dr.exp(-r * r / 14.) - .18 * s2 * S(1., 3., r) + .55 * (1 - g_) + .12 * (h - .5); d = dirt(p, ac); q += 1.5 * d * (1 - d); return dr.clip(.10 * q + .92 * S(.12, .62, q), .02, .97) * (1 - .55 * S(.55, .95, d))          # sand caught round the anchors, bare greasy steel and soot right at them
     rough = lambda si, ac=True: dr.clip(.84 + .08 * _maps()['noise'].eval(P(si.p, 1.9), ac)[0], .5, .97)
     return Mat(raw={'type': 'blendbsdf', 'weight': mars._fn('lp_d', dust), 'bsdf_0': {'type': 'twosided', 'bsdf': {'type': 'normalmap', 'normalmap': mars._fn('lp_n', nor), 'bsdf': {'type': 'principled', 'base_color': mars._fn('lp_c', col), 'roughness': mars._fn('lp_r', rough), 'specular': .16}}}, 'bsdf_1': _sand()})
 def _wuv(V): return V[:, [0, 2]] + .013 * V[:, 1:2] + V[:, 1:2] * [.7, .7]           # world mapping with a shear, so that slab sides keep a tangent
@@ -117,7 +117,7 @@ def _anchors(near=8.5):
     for x, z, y, tx, tz in mars._hexes():
         if np.hypot(*(A([x, z]) - LENS[[0, 2]])) < near:
             k = int(abs(np.sin(x * 12.99 + z * 78.2) * 9e3)) % 2
-            for i in range(3): a = np.radians(60 * (2 * i + k) + 30); u, v = .615 * np.cos(a), .615 * np.sin(a); o.append(g.T(x + u, y + u * tx + v * tz, z + v) @ g.R('y', 37. * i + 360 * x))
+            for i in range(3): a = np.radians(60 * (2 * i + k) + 30); u, v = .452 * mars.HEX * np.cos(a), .452 * mars.HEX * np.sin(a); o.append(g.T(x + u, y + u * tx + v * tz, z + v) @ g.R('y', 37. * i + 360 * x))
     return o
 @functools.lru_cache(None)
 def flush():
@@ -131,36 +131,40 @@ def flush():
             G_ = A([_top(p[:1] + h, p[2:] + k)[1][0] - e0 for h, k in ((.01, 0), (0, .01))]); G_ /= np.linalg.norm(G_) + 1e-9; p = p + .01 * A([G_[0], 0, G_[1]])
         o.append(p + [0, _top(p[:1], p[2:])[0][0], 0])
     return o
+def _grime(n=1536, L=8.8):
+    """Raster (row = x, column = z, centre = LENS) of soot, rust and dirt round every anchor."""
+    from scipy.spatial import cKDTree
+    q = np.linspace(-L, L, n); X, Z = np.meshgrid(q, q, indexing='ij'); P = A([M[[0, 2], 3] for M in _anchors()]) - LENS[[0, 2]]; d, i = cKDTree(P).query(np.c_[X.ravel(), Z.ravel()], distance_upper_bound=.30); n0 = g.fbm(np.c_[X.ravel(), Z.ravel()], 14., 3, seed=95); m = smooth(d * (1 + 1.1 * n0), .115, .026) + .45 * smooth(d * (1 + 1.6 * n0), .26, .05); return dict(a=np.clip(np.nan_to_num(m) * 200, 0, 255).reshape(n, n).astype(np.uint8))
 AMBER = A([1., .46, .09])
 def blink(t): return [.45 + .55 * np.exp(-((t * .9 - i / 15) % 1) * 5) for i in range(15)]
 @functools.lru_cache(1)
 def _pad_mi():
     """The parts of the pad that never change, ready for Mitsuba (kept between the frames of a sequence)."""
     from ..environments import mars; from ..rendering.materials import Mat; from ..rendering.render import to_mi
-    M32 = lambda d, i='': mars._m32(d['V' + i], d['F' + i], d['N' + i], d['U' + i] if i else _wuv(d['V'])); d = _baked('grit', _grit); X = [g.T(*p) for p in flush()]; steel = mars.dusted('gunmetal', top=.42, low=.0, base=.10, scale=.25, sharp=.8)
-    bolts = g.scatter(g.join([g.lathe([(.0245, -.004), (.036, -.004), (.038, .0010), (.036, .0026), (.030, .0030), (.0245, .0012)], 28, closed=True), g.lathe([(0, .0085), (.0130, .0085), (.0150, .0070), (.0152, -.003), (0, -.003)], 6)]).smooth(35), _anchors())
+    M32 = lambda d, i='': mars._m32(d['V' + i], d['F' + i], d['N' + i], d['U' + i] if i else _wuv(d['V'])); d = _baked('grit', _grit); X = [g.T(*p) for p in flush()]; steel = mars.dusted(Mat(color=(.17, .115, .080), metal=.55, rough=.62, uv=.3), top=.50, low=.0, base=.14, scale=.12, sharp=1.1)
+    bolts = g.scatter(g.join([g.lathe([(.0245, -.004), (.036, -.004), (.038, .0010), (.036, .0026), (.030, .0030), (.0245, .0012)], 28, closed=True), g.lathe([(0, .0085), (.0130, .0085), (.0150, .0070), (.0152, -.003), (0, -.003)], 6)]).smooth(35), [M @ g.S(.80) for M in _anchors()])
     rims = g.scatter(g.join([g.lathe([(.078, .004), (.084, .0125), (.100, .0135), (.128, .0045), (.131, -.004), (.078, -.004)], 72, closed=True), g.scatter(g.bolt(.0062, .0045), [g.R('y', 60 * k) @ g.T(.112, .0090, 0) for k in range(6)])]).smooth(35), X); hw = g.join([bolts, rims])
     return dict(pad_slabs=to_mi(M32(_baked('slabs', _slabs)), _padmat(), 'pad_slabs'), pad_sand=to_mi(M32(_baked('drifts', _drifts)), Mat(raw=_sand()), 'pad_sand'), pad_steel=to_mi(hw.boxuv(steel.uv) if steel.uv and hw.UV is None else hw, steel, 'pad_steel'), **{f'pad_grit{i}': to_mi(M32(d, str(i)), mars._rockmat(i), f'pad_grit{i}') for i in (0, 2, 4)})
 def close_pad(S, t):
     """Landing pad for the low camera: replaces mars.pad()."""
     from ..environments import mars
-    S.extra.update(_pad_mi()); m, k = mars.glows([(g.lathe([(.0775, .002), (.070, .009), (.045, .0125), (0, .0135)], 48).smooth(60).move(*p), AMBER * 2.2 * b) for p, b in zip(flush(), blink(t))]); S.add(m, k.copy(color=(.10, .045, .012), rough=.35))
+    S.extra.update(_pad_mi()); m, k = mars.glows([(g.lathe([(.0775, .002), (.070, .009), (.045, .0125), (0, .0135)], 48).smooth(60).move(*p), AMBER * 2.2 * b) for p, b in zip(flush(), blink(t))]); S.add(m, k.copy(color=(.10, .045, .012), rough=.8, spec=.12))
 def flush_lamps(t): return [(p + [0, .10, 0], None, 0., 0., AMBER * .55 * b, 1.5) for p, b in zip(flush(), blink(t))]          # their pools on the slabs, for mars.relight
-# ================================================================== the shared Martian dusk; the sun stands 3 degrees nearer and higher than in the colony shot, just inside the left edge of this lens
+# ================================================================== the shared Martian dusk; the sun stands a little nearer and higher than in the colony shot, so that this lens holds all of it, left of the ship
+SUNPOS = (30.6, 13.4)                                                             # azimuth, elevation
 def look():
     from ..environments import mars
-    mars.set_look(**{**mars.LOOK_DUSK, 'az': 36.5, 'el': 13., 'cloud': .18}); return mars
+    mars.set_look(**{**mars.LOOK_DUSK, 'az': SUNPOS[0], 'el': SUNPOS[1], 'cloud': .18}); return mars
 HAZE = dict(density=.30, air=.72)
-KEY, RIM = (8.6, 8.7, 8.8), (15., 14.5, 15.)                                    # radiance of the soft fill beside the lens and of the soft edge light behind the ship (extends the glow round the sun)
-CABIN = (.55, .52, .47)
+KEY, RIM = (5.9, 5.8, 5.7), (8.5, 7.6, 6.6)                                    # radiance of the soft fill beside the lens and of the soft edge light behind the ship (extends the glow round the sun)
+CABIN = (1.25, 1.15, 1.02)
 GRADE = dict(exposure=.30)                                                        # changes to mars.GRADE_DUSK
 # ================================================================== plate
 def jets(t):
-    """Belly jets in the world: [(exit centre, flow direction, radius, throttle)]. The vanes splay the four streams fore and aft so that none crosses a landing foot, seen from this lens."""
+    """Belly jets in the world, straight out of the nozzles: [(exit centre, flow direction, radius, throttle)]."""
     from ..vehicles import hero
-    M = craft(t) @ g.T(0, hero.lift(1.), 0); o = []
-    for i, (p, d, r) in enumerate(hero.down_nozzles(1.)): d = g.norm(d + [(.14, -.05, -.08, -.08)[i], 0, (.46, .24, -.36, -.36)[i]]); o.append(((M @ [*p, 1])[:3], M[:3, :3] @ d, r, throttle(t)))
-    return o
+    M = craft(t) @ g.T(0, hero.lift(1.), 0); return [((M @ [*p, 1])[:3], M[:3, :3] @ d, r, throttle(t)) for p, d, r in hero.down_nozzles(1.)]
+FLAME = dict(length=1.4, brightness=.72)                                           # of particles/jets.py: the same for the flames, the light in the dust and the lamps of the path tracer
 IGN = -1.60                                                                       # s, the lift jets first reach the ground
 def hull(t):
     """Capsule of the hull for the air flow: (tail, nose, radius)."""
@@ -178,12 +182,12 @@ def _tables_mi():
         o = []
         for q in TABLES: m = g.orient(mars._mesa(*q)); f = m.fn(); o.append(g.Mesh(m.V, m.F[(f * (LENS - m.V[m.F[:, 0]])).sum(1) > 0], None, m.UV).smooth(50))
         m = g.join(o); return dict(V=m.V.astype(np.float32), F=m.F.astype(np.int32), N=m.N.astype(np.float32), UV=m.UV.astype(np.float32))
-    import hashlib; d = _baked('tables_' + hashlib.md5(repr(TABLES).encode()).hexdigest()[:6], mk); return to_mi(mars._m32(d['V'], d['F'], d['N'], d['UV']), mars._mesa_mat(), 'tables')
+    import hashlib; d = _baked('tables_' + hashlib.md5(repr(TABLES).encode()).hexdigest()[:6], mk); return to_mi(mars._m32(d['V'], d['F'], d['N'], d['UV']), mars._mesa_mat(.9), 'tables')
 INSIDE = ('wheel_f', 'wheel_r', 'engine', 'exhaust', 'chain', 'swing', 'radiator')          # stowed inside the closed hull: left out to save RAM
-def ground(S, t, c):
-    """mars.build() without what this camera cannot see, with the close-up pad. Coarser terrain and the light version of the buildings, 22 m and more behind the dust."""
+def ground(S, t):
+    """mars.build() without what this camera cannot see, with the close-up pad. Coarser terrain and the light version of the buildings, 22 m and more behind the dust. One view for the whole shot (the lens moves by three degrees, the cut set is much wider): nothing is rebuilt between frames."""
     from ..environments import mars
-    mars.light(S); [S.extra.__setitem__(f'mars_t{i}', x) for i, x in enumerate(mars._terrain(None, mars._qkey(c), .55))]; close_pad(S, t); mars.mesas(S, c); S.extra['tables'] = _tables_mi(); mars.rocks(S, c, .6); mars.colony(S, t, 0., 1); mars.outpost(S); mars.rover(S, far=True); mars._trim()
+    c = cam(1.); mars.light(S); [S.extra.__setitem__(f'mars_t{i}', x) for i, x in enumerate(mars._terrain(None, mars._qkey(c), .55))]; close_pad(S, t); mars.mesas(S, c); S.extra['tables'] = _tables_mi(); mars.rocks(S, c, .6); mars.colony(S, t, 0., 1); mars.outpost(S); mars.rover(S, far=True); mars._trim()
 @functools.lru_cache(None)
 def canopy():
     """Neutral thin glass with half the mirror of hero's, so that the rider reads through it."""
@@ -199,16 +203,13 @@ def ship(t):
     from ..environments import mars; from ..vehicles import hero; from ..characters import rider; from ..rendering import materials as M
     X = craft(t); th = throttle(t); cg = M.get('canopy_glass'); a = steady([(m, canopy() if k is cg else k) for m, k in hero.parts(1., throttle=.25 * th, jets=th * 1.5, strut=strut(t), skip=INSIDE)]); kw = dict(hero.rider_kw(1., root=X), head_yaw=-36., head_pitch=14.)          # he looks down at the pad, towards the lens
     b = [(mars._lod(m, 330) if len(m.F) > 1e5 and m.UV is not None else m, k) for m, k in rider.parts(pose='ride', t=t, **kw)]; return a, b, X @ g.T(0, hero.lift(1.), 0)
-_VIEW = []
-def scene(t, c):
+def scene(t):
     mars = look(); from ..rendering.render import Scene
-    if _VIEW and _VIEW[-1] != mars._qkey(c): [f.cache_clear() for f in (mars._terrain, mars._mesas, mars._rocks)]          # the previous view goes before the next one is built: same object numbers, same kernel
-    _VIEW[:] = [mars._qkey(c)]; mars._trim(); S = Scene(); ground(S, t, c); a, b, X = ship(t); S.add_parts(a, X); trim(); S.add_parts(b); trim(); S.extra['env']['sampling_weight'] = 14.; Y = A([0, 1, 0])
+    from ..particles import jets as J
+    mars._trim(); S = Scene(); ground(S, t); a, b, X = ship(t); S.add_parts(a, X); trim(); S.add_parts(b); trim(); S.extra['env']['sampling_weight'] = 14.; Y = A([0, 1, 0])
     S.softbox(-AHEAD * 10.5 - RIGHT * 3. + Y * 5.0, (0, 1.6, 0), 7., 4.5, KEY, 'key'); S.softbox(AHEAD * 4.4 - RIGHT * 5.4 + Y * 6.2, (0, 1.6, 0), 2.4, 2.4, RIM, 'rim')
     pt = lambda n, q, I, w: S.light(n, {'type': 'point', 'position': [float(v) for v in q[:3]], 'intensity': {'type': 'rgb', 'value': [max(float(v), 1e-5) for v in I]}, 'sampling_weight': w}); pt('cabin0', X @ [-.20, 1.40, .30, 1], A(CABIN), .8); pt('cabin1', X @ [.10, 1.18, .42, 1], A(CABIN) * [.5, .42, .30], .5)          # instrument light on helmet and chest
-    for i, (p, d, r, h) in enumerate(jets(t)):
-        gap = max((p[1] - .02) / -d[1], .05); hit = p + d * gap; near = min(.16, gap * .5)
-        for j, (q, I) in enumerate(((p + d * near, 1.5), (p + d * min(.55, gap * .8), 1.3), (hit + [0, .10, 0], 1.7 / (1 + (gap / 1.6) ** 2)))): pt(f'jet{i}{j}', q, A([1., .66, .33]) * I * h * .62, 1.)          # a little less red than the flame, so that the paint it lights stays yellow
+    J.lamps(S, jets(t), t, 'hover', 0., power=4.3, **FLAME)
     return S
 def trim():
     """Drop every Python-side geometry cache (they reload from disk): the box is shared and jobs get killed near 14 GB."""
@@ -216,11 +217,12 @@ def trim():
     for n, m in list(sys.modules.items()):
         if n.startswith(('src.characters', 'src.vehicles')): [f.cache_clear() for f in vars(m).values() if hasattr(f, 'cache_clear')]
     mars._env.cache_clear(); mars._trim()          # the Mars materials stay: Mitsuba numbers its live objects and writes offsets that depend on their count into the kernel, so half rebuilt caches cost a compilation (half a minute) per frame
+PATCH = A([.64, .76, .84])                                                         # depth of the contact patch; warm, because the flames fill it
 def body_shadow(o, c, ms):
-    """0..1 per pixel of the pad: soft shadow of the ship against the bright quarter of the sky round the sun (the hard one of the low sun falls behind the lens)."""
+    """Per pixel of the pad: 0..1 soft shadow of the ship against the bright quarter of the sky round the sun (the hard one of the low sun falls behind the lens), and 0..1 contact patch: the sky dome hidden by the hull right above."""
     from ..environments import mars; from scipy.ndimage import gaussian_filter, map_coordinates
-    n, s = 104, .15; u = (np.arange(n) - n / 2 + .5) * s; X, Z = np.meshgrid(u, u, indexing='ij'); P = np.stack([X, 0 * X + .17, Z], -1).reshape(-1, 3); a, e = np.radians(36.5), np.radians(47); D = [A([np.sin(a + q * np.cos(f) * 1.3) * np.cos(e + q * np.sin(f)), np.sin(e + q * np.sin(f)), np.cos(a + q * np.cos(f) * 1.3) * np.cos(e + q * np.sin(f))]) for k in range(20) for q, f in [(.40 * np.sqrt((k + .5) / 20), 2.39996 * k)]]
-    G = gaussian_filter(np.mean([1 - mars._occ(ms, P, d, 6.) for d in D], 0).reshape(n, n), .9); H, W = o['depth'].shape; Q = c.pos + c.rays(W, H) * o['depth'][..., None]; m = (o['depth'] > 0) & (Q[..., 1] < .13) & (np.abs(Q[..., 0]) < 7.6) & (np.abs(Q[..., 2]) < 7.6); r = np.zeros((H, W), np.float32); r[m] = map_coordinates(G, [Q[m][:, 0] / s + n / 2 - .5, Q[m][:, 2] / s + n / 2 - .5], order=1, mode='nearest'); return r
+    n, s = 104, .15; u = (np.arange(n) - n / 2 + .5) * s; X, Z = np.meshgrid(u, u, indexing='ij'); P = np.stack([X, 0 * X + .17, Z], -1).reshape(-1, 3); a, e = np.radians(SUNPOS[0]), np.radians(47); D = [A([np.sin(a + q * np.cos(f) * 1.3) * np.cos(e + q * np.sin(f)), np.sin(e + q * np.sin(f)), np.cos(a + q * np.cos(f) * 1.3) * np.cos(e + q * np.sin(f))]) for k in range(20) for q, f in [(.40 * np.sqrt((k + .5) / 20), 2.39996 * k)]]
+    U = [A([np.sin(f) * q, np.sqrt(1 - q * q), np.cos(f) * q]) for k in range(22) for q, f in [(.88 * np.sqrt((k + .5) / 22), 2.39996 * k)]]; G = [gaussian_filter(np.mean([1 - mars._occ(ms, P, d, 6.) for d in E], 0).reshape(n, n), .9) for E in (D, U)]; H, W = o['depth'].shape; Q = c.pos + c.rays(W, H) * o['depth'][..., None]; m = (o['depth'] > 0) & (Q[..., 1] < .13) & (np.abs(Q[..., 0]) < 7.6) & (np.abs(Q[..., 2]) < 7.6); r = np.zeros((H, W, 2), np.float32); r[m] = np.stack([map_coordinates(q, [Q[m][:, 0] / s + n / 2 - .5, Q[m][:, 2] / s + n / 2 - .5], order=1, mode='nearest') for q in G], -1); return r
 def rim_sky(o, c, x):
     """The path tracer sees the (brighter) fill sky through half covered pixels: put the visible sky there, so that no light fringe runs round the silhouettes."""
     from ..environments import mars; from ..particles import volumes as V
@@ -243,14 +245,13 @@ def plate(t, W, H, spp, aa=None):
     """Everything solid: path trace + practical lamps + aerial haze. -> render dict; rgb = finished background, vis = ship shadow on the dust light grid."""
     from ..particles import flow; from ..rendering.render import denoise; from . import s01_hungry as s1
     def go():
-        c = cam(t); S = scene(t, c); mars = look(); ms = S.build(); S.items.clear(); S.extra.clear(); trim(); o = shoot(ms, c, W, H, spp, tag=f't{t:.3f}_'); x = mars.relight(o['raw'], o, c, ms, mars.lamps(t) + flush_lamps(t), t, gain=mars.LAMP_DUSK, aa=aa or int(np.clip(spp // 3, 2, 8))); x = s1.colony_denoise(denoise, dict(o, raw=rim_sky(o, c, x))); sh = body_shadow(o, c, ms); x = x * (1 - A([.60, .62, .66]) * sh[..., None]).astype(np.float32); l = x @ np.float32([.21, .72, .07]); x = x * np.where((o['depth'] > 18) & (l > 1.), (1 + .12 * (l - 1)) / np.maximum(l, 1), 1.)[..., None].astype(np.float32)          # the low sun mirrored in the glass roofs far behind must not outshine the ship
+        c = cam(t); S = scene(t); mars = look(); ms = S.build(); S.items.clear(); S.extra.clear(); trim(); o = shoot(ms, c, W, H, spp, tag=f't{t:.3f}_'); x = mars.relight(o['raw'], o, c, ms, mars.lamps(t) + flush_lamps(t), t, gain=mars.LAMP_DUSK, aa=aa or int(np.clip(spp // 3, 2, 8))); x = s1.colony_denoise(denoise, dict(o, raw=rim_sky(o, c, x))); sh = body_shadow(o, c, ms); x = x * ((1 - A([.50, .52, .56]) * sh[..., :1]) * (1 - PATCH * smooth(sh[..., 1:], .06, .55))).astype(np.float32); l = x @ np.float32([.21, .72, .07]); x = x * np.where((o['depth'] > 18) & (l > 1.), (1 + .12 * (l - 1)) / np.maximum(l, 1), 1.)[..., None].astype(np.float32)          # the low sun mirrored in the glass roofs far behind must not outshine the ship
         x = mars.shafts(mars.finish_fog(o, c, t, rgb=x, **HAZE), o, c, ms, t, sigma=1 / 1100.); return dict(rgb=x, alb=o['alb'], nrm=o['nrm'], depth=o['depth'], sh=sh, vis=mars._occ(ms, flow.grid(), mars.SUN, 9.) > .5)
     return saved(f'plate_t{t:.3f}_{W}x{H}_{spp}', go)
 # ================================================================== effects
-FLAME = A([[1.5, .92, .40], [1.25, .47, .11], [.44, .125, .028], [.16, .16, .42]])          # core, shear layer, tail, lip
-DUST = dict(layer=.085, patch=1.4, turb=(.16, .30), cutoff=2.2, mixing=.12, fall=2.7, settle=.06, sectors=((25, 30, .26), (208, 55, .35), (-25, 22, .35), (-2, 18, .24)), lid=(.72, .32), albedo=(.66, .53, .42), ms=.90, local=.06, clean=(.9, .60), open_=(4.6, 8.6), res=340, slices=112)
-def lift(t): return 10.5 - 5. * smooth(t, .95, 2.1)                              # dust lifted per second of blast; it thins out once the motors throttle back
-SUNLIT, SHADE = A([.27, .27, .27]), A([1.50, 1.62, 2.05])                             # on the sun and the sky light of the dust: warm where lit, cool in its own shadow
+DUST = dict(layer=.085, patch=1.4, turb=(.16, .30), cutoff=2.2, mixing=.12, fall=2.7, settle=.06, sectors=((22, 30, 0.), (-25, 22, .45), (245, 45, .22), (200, 30, .40)), lid=(.68, .28), albedo=(.66, .53, .42), ms=.90, local=.06, clean=(.9, .60), open_=(3.8, 6.8), res=340, slices=112)
+def lift(t): return 6.0 - 2.7 * smooth(t, .95, 2.1)                               # dust lifted per second of blast; it thins out once the motors throttle back
+SUNLIT, SHADE = A([.32, .26, .21]), A([1.75, 1.50, 1.38])                             # on the sun and the sky light of the dust: it stands against the low sun, so it glows gold and its cores stay a soft brown
 def calmed(o, k):
     """Sky with its cloud streaks held back by k (0..1), so that they do not compete with the ship."""
     import cv2; m = (o['depth'] <= 0).astype(np.float32)[..., None]; q = 4; f = lambda a: cv2.GaussianBlur(cv2.resize(a, None, fx=1 / q, fy=1 / q, interpolation=cv2.INTER_AREA), (0, 0), len(m) * .035 / q); H, W = m.shape[:2]; b = f(o['rgb'] * m) / np.maximum(f(m[..., 0]), 1e-3)[..., None]; return (o['rgb'] + m * k * (cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC) - o['rgb'])).astype(np.float32)
@@ -270,15 +271,20 @@ def halos(o, c, t, e, gain=.45):
 def track():
     """(t, i) -> where jet i meets the pad (4 = the point below the ship), tabulated (the emitters ask for it once per spark)."""
     T = np.linspace(IGN - .1, TD + .4, 140); X = A([[p + d * (p[1] / -d[1]) for p, d, *_ in jets(s)] + [(craft(s) @ [0, 0, 0, 1])[:3] * [1, 0, 1]] for s in T]); return lambda s, i: np.stack([np.interp(s, T, X[:, i, k]) for k in range(3)], -1)
-def fx(o, t, plight=2., shadow=.3, veil=.6, gas=.65, calm=.4, plume={}, **kw):
+def glare(x, o, c, e):
+    """The low sun through dusty air and a real lens: hot core, tight bloom and a wide warm veil that spills a little over whatever stands in front of it."""
+    from ..environments import mars
+    d = o['depth']; H, W = d.shape; a = np.degrees(np.arccos(np.clip(np.asarray(c.rays(W, H)).reshape(H, W, 3) @ mars.SUN, -1, 1))).astype(np.float32); m = a < .8; far = d <= 0; T = float(e.trans((c.pos + mars.SUN * 90)[None])[0]) * (far[m].mean() if m.any() else 1.); k = np.where(far, 1., np.where(d > 60, .8, .38))
+    return (x + (T * k)[..., None] * (np.exp(-(a / .62) ** 1.7)[..., None] * A([9., 8.2, 7.]) + np.exp(-a / 1.25)[..., None] * A([1.9, 1.45, .98]) + np.exp(-a / 5.5)[..., None] * A([.34, .235, .135]))).astype(np.float32)
+def fx(o, t, plight=2., shadow=.3, veil=.6, calm=.4, **kw):
     """Plumes, dust, grit and sparks over a plate -> linear rgb."""
-    from ..environments import mars; from ..particles import flow, volumes as V, sparks as K
+    from ..environments import mars; from ..particles import flow, jets as J, volumes as V, sparks as K
     look(); c = cam(t); H, W = o['depth'].shape; nz = jets(t); q = np.radians([0, 90, 180, 270]); o = V.put(o, calmed(o, calm)); sky = mars.sky(np.c_[np.sin(q) * .8, 0 * q + .6, np.cos(q) * .8], disc=False).mean(0)
-    L = V.plume_lights(nz, plight, 'gold', ground_y=0.); E = mars.SUN_E * SUNLIT; sky = sky * SHADE; e = flow.Flow(air(), c, t, W, H, mars.SUN, E, sky, lights=L, sunvis=o.get('vis'), avoid=(*hull(t)[:2], 1.0, 3.7), **{'lift': lift(t), **DUST, **kw}); x = V.put(o, streamers(o, c, t, o['rgb'], veil)); x = V.put(x, V.heat_haze(x['rgb'], c, o, [(p, d, r * 1.1, 1.1, h) for p, d, r, h in nz], t, strength=.40, blur=0.))
-    x = V.put(x, V.dust(x, c, [], 0., mars.SUN, E, sky, t, engine=e, inside=[V.plume_fx(x, c, nz, t, FLAME, ground_y=0., brightness=gas, **{**dict(length=1.4, spread=1.25, shocks=1.7, turbulence=2., splash=3.), **plume})], shadow=shadow, half=False))
+    L = J.lights(nz, t, 'hover', 0., power=plight, **FLAME); E = mars.SUN_E * SUNLIT; sky = sky * SHADE; e = flow.Flow(air(), c, t, W, H, mars.SUN, E, sky, lights=L, sunvis=o.get('vis'), avoid=(*hull(t)[:2], 1.0, 3.7), **{'lift': lift(t), **DUST, **kw}); x = V.put(o, streamers(o, c, t, o['rgb'], veil)); x = V.put(x, V.heat_haze(x['rgb'], c, o, J.haze(nz), t, strength=.40, blur=0.))
+    x = V.put(x, V.dust(x, c, [], 0., mars.SUN, E, sky, t, engine=e, inside=[J.fx(x, c, nz, t, 'hover', 0., splash=1.15, **FLAME)], shadow=shadow, half=False))
     at = track(); G = K.join(*[K.emit(lambda s: at(s, 4), (0, 1, 0), n, IGN, TD + .2 - IGN, sp, el, radius=ra, life=li, size=sz, gravity=3.71, drag=.25, ground_y=.004, ring=True, fork=0., bounce=.34, seed=sd) for n, sp, el, ra, li, sz, sd in ((9000, (3., 13.), 26, 1.3, (.25, 1.1), (.0007, .0030), 3), (4200, (3., 9.5), 34, 1.2, (.6, 2.2), (.003, .010), 4), (620, (3., 8.), 42, 1.2, (.8, 2.4), (.008, .020), 7))])
     x = V.put(x, K.grains(x, c, G, t, mars.SUN, mars.SUN_E, sky, lights=L, trans=e.trans, shutter=1 / 160., near=3.2))
-    x = V.put(x, x['rgb'] + halos(x, c, t, e))
+    x = V.put(x, glare(x['rgb'] + halos(x, c, t, e), o, c, e))
     S = K.join(*[K.emit(lambda s, i=i: at(s, i), (0, 1, 0), 110, IGN, TD + .1 - IGN, (2., 7.), 30, radius=.10, life=(.12, .75), size=(.0005, .0014), gravity=3.71, drag=1.3, ground_y=.004, ring=True, fork=.08, heat=.85, seed=20 + i) for i in range(4)]); return K.composite(x, c, S, t, shutter=1 / 60., brightness=1., trans=e.trans)
 def landing(t, W, H, spp):
     from ..postprocessing import post

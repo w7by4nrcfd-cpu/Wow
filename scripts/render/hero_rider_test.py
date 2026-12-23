@@ -2,10 +2,10 @@
 import sys, os; sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hero_test import *; from src.characters import rider; from src.vehicles import hero_ship as SH
 CAMS.update(close=((1.5, 1.55, 2.0), (0, 1.15, .1), 50), rclose=((-1.5, 1.7, -1.9), (0, 1.1, -.3), 45), cside=((3.0, 1.2, .1), (0, 1.1, -.1), 50))
-STAGES = (0., .15, .30, .45, .60, .75, .90, 1.)
+STAGES = (0., .15, .28, .39, .50, .62, .74, 1.)
 def rr(p, t=0., **k): return rider.parts(pose='ride', t=t, **{**h.rider_kw(p), **k})
 def go2(out, p, cam, W=432, H=540, spp=12, **k): return go(out, p, cam, W, H, spp, rider=rr(p), **{'throttle': .55 * max(0., (p - .8) / .2), **k})
-def sheet(out, W=360, H=400, spp=32):
+def sheet(out, W=360, H=450, spp=24):
     ims = [go2(out, p, 'sheet', W, H, spp) for p in STAGES]; post.save(out, np.vstack([np.hstack(ims[:4]), np.hstack(ims[4:])]))
 def clearance(p, t=0.):
     """{glass part: smallest distance of any rider vertex to its inner face}, > 0 inside. Analytic surfaces, evaluated in each panel's own moving frame."""

@@ -82,9 +82,11 @@ def _patch_img():
     y, x = np.mgrid[:n, :n]; th = .86 + .14 * np.sin((x + y) * .9) * np.sin((x - y) * .25); return (im[::-1] / 255. * th[..., None]).astype(np.float32)
 @functools.lru_cache(None)
 def _wrist_img():
-    im = np.zeros((160, 220, 3), np.uint8); im[:] = (3, 7, 10); f = cv2.FONT_HERSHEY_SIMPLEX; a = (120, 220, 235); cv2.putText(im, '21:07', (18, 58), f, 1.5, (230, 236, 236), 3, cv2.LINE_AA); cv2.putText(im, 'SOL 214', (20, 92), f, .7, a, 2, cv2.LINE_AA)
-    for i, v in enumerate((.9, .55, .12)): cv2.rectangle(im, (20 + i * 62, 116), (20 + i * 62 + 52, 126), (28, 44, 50), -1); cv2.rectangle(im, (20 + i * 62, 116), (20 + i * 62 + int(52 * v), 126), a if v > .3 else (240, 110, 40), -1)
-    return im[::-1].astype(np.float32) / 255
+    """Upright for whoever looks at the raised forearm: portrait page, its top towards the hand. Same clock as the phone."""
+    from PIL import Image, ImageDraw, ImageFont; W_, H_ = 320, 448; im = Image.new('RGB', (W_, H_), (3, 6, 9)); d = ImageDraw.Draw(im); fo = lambda px, w: ImageFont.truetype(f'{H.ROOT}/assets/fonts/IBMPlexSansArabic-{w}.ttf', px); cy = (120, 214, 230)
+    d.text((W_ / 2, 150), '12:04', font=fo(124, 'SemiBold'), fill=(236, 240, 242), anchor='mm'); d.text((W_ / 2, 250), 'SOL 214', font=fo(50, 'Medium'), fill=cy, anchor='mm')
+    for i, v in enumerate((.9, .55, .12)): y = 318 + 36 * i; d.rounded_rectangle((36, y, 284, y + 14), 7, fill=(24, 38, 44)); d.rounded_rectangle((36, y, 36 + 248 * v, y + 14), 7, fill=cy if v > .3 else (240, 110, 40))
+    return np.ascontiguousarray(np.asarray(im).transpose(1, 0, 2)).astype(np.float32) / 255          # u runs to the elbow, v to the viewer's right
 
 # ------------------------------------------------------------------ hardware (rest-pose coordinates)
 RING = g.T(0, 1.4925, .004) @ g.R('x', 17) @ g.S(1.0, 1, .95)
@@ -146,7 +148,7 @@ EXPR = dict(                                # weights may exceed 1: the scan's m
     tired=dict(BrowInnerUp=.52, BrowDownLeft=.14, BrowDownRight=.10, EyeBlinkLeft=.27, EyeBlinkRight=.31, EyeSquintLeft=.10, EyeSquintRight=.08, CheekSquintLeft=.04, MouthFrownLeft=.55, MouthFrownRight=1.05, MouthShrugLower=.24, MouthPressLeft=.10, MouthPressRight=.05),
     sigh=dict(BrowInnerUp=.70, EyeBlinkLeft=.52, EyeBlinkRight=.55, MouthFrownLeft=.70, MouthFrownRight=1.30, MouthShrugLower=.32, MouthRollUpper=.20, CheekPuff=.12),
     crushed=dict(BrowInnerUp=1.45, BrowDownLeft=.10, EyeBlinkLeft=.24, EyeBlinkRight=.29, EyeSquintLeft=.18, EyeSquintRight=.10, MouthFrownLeft=1.55, MouthFrownRight=2.35, MouthShrugLower=.95, MouthShrugUpper=.10, MouthPressLeft=.20, NoseSneerLeft=.10),
-    letdown=dict(BrowInnerUp=.62, BrowDownLeft=.16, BrowDownRight=.06, EyeBlinkLeft=.30, EyeBlinkRight=.34, EyeSquintLeft=.12, EyeSquintRight=.06, CheekSquintLeft=.06, MouthFrownLeft=.35, MouthFrownRight=1.10, MouthShrugLower=.30, MouthPressLeft=.22, MouthPressRight=.08, MouthLeft=.10),
+    letdown=dict(BrowInnerUp=1.05, BrowDownLeft=.12, BrowDownRight=.04, EyeBlinkLeft=.36, EyeBlinkRight=.38, EyeSquintLeft=.08, EyeSquintRight=.04, CheekSquintLeft=.05, MouthFrownLeft=.62, MouthFrownRight=1.15, MouthShrugLower=.55, MouthRollLower=.30, MouthPressLeft=.40, MouthPressRight=.26, MouthLeft=.08),
     hope=dict(BrowInnerUp=.38, BrowOuterUpLeft=.40, BrowOuterUpRight=.34, EyeWideLeft=.35, EyeWideRight=.35, MouthSmileLeft=.75, MouthSmileRight=.85, CheekSquintLeft=.10, CheekSquintRight=.12),
     smile=dict(BrowInnerUp=.10, BrowOuterUpLeft=.22, BrowOuterUpRight=.22, CheekSquintLeft=.60, CheekSquintRight=.64, EyeSquintLeft=.45, EyeSquintRight=.45, MouthSmileLeft=1.65, MouthSmileRight=1.80, MouthStretchLeft=.25, MouthStretchRight=.25))
 def blink(t):

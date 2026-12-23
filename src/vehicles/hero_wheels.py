@@ -8,8 +8,8 @@ def tyre(R=.30, w=.12, rim=.216, seed=0, na=520, nw=40):
     side = np.array([[hw * .99, R - .37 * w], [hw * 1.0, R - .46 * w], [hw * .97, (R + rim) / 2 + .01], [hw * .86, rim + .018], [hw * .74, rim + .006], [hw * .68, rim - .004]]); prof = np.r_[side[::-1] * [-1, 1], np.c_[x, r], side]; prof = g.catmull(prof, 110)
     A, J = np.meshgrid(a, np.arange(len(prof)), indexing='ij'); X = prof[J, 0]; Rr = prof[J, 1]; u = X / hw; n = 26; ph = A * n / (2 * np.pi)
     def groove(off, slope, lo, hi, width): q = (ph + off + slope * np.abs(u) + .5) % 1 - .5; q = q / n * 2 * np.pi * R; d = np.clip(1 - np.abs(q) / width, 0, 1); env = np.clip((np.abs(u) - lo) / .05, 0, 1) * np.clip((hi - np.abs(u)) / .06, 0, 1); return np.clip(d * 2.2, 0, 1) * env
-    d = .0042 * np.maximum(np.where(u > 0, groove(0, 1.5, .10, .80, .0034), groove(.5, 1.5, .10, .80, .0034)), np.where(u > 0, groove(.42, -.9, .42, .88, .0026), groove(.92, -.9, .42, .88, .0026)))
-    tread = Rr > R - .36 * w; Rr = Rr - d * tread; sw = (~tread) & (Rr > rim + .02); Rr = Rr + sw * .0006 * np.sin(Rr * 1100)
+    d = .0058 * np.maximum(np.where(u > 0, groove(0, 1.5, .08, .84, .0056), groove(.5, 1.5, .08, .84, .0056)), np.where(u > 0, groove(.42, -.9, .40, .90, .0044), groove(.92, -.9, .40, .90, .0044)))
+    tread = Rr > R - .36 * w; Rr = Rr - d * tread; sw = (~tread) & (Rr > rim + .02); Rr = Rr + sw * .0006 * np.sin(Rr * 1100); q = Rr - rim; b = lambda c, w_: np.clip(1.6 - 1.6 * np.abs(q - c) / w_, 0, 1); tick = (np.cos(A * 56) > .15) * (np.cos(A * 4 + .6) > -.35); X = X + np.sign(X) * sw * (.0011 * b(.024, .0016) + .0011 * b(.052, .0016) + .0016 * b(.038, .0075) * tick)       # moulded rings and a band of raised blocks on the sidewall
     V = np.stack([X, Rr * np.cos(A), Rr * np.sin(A)], -1).reshape(-1, 3); m = g.Mesh(V, g.grid_faces(na, len(prof), True, False)); f = m.V[m.F].mean(1); out = (m.fn() * (f * [0, 1, 1])).sum()
     return (m if out > 0 else g.Mesh(m.V, m.F[:, ::-1])).smooth(50)
 @functools.lru_cache(None)

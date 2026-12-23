@@ -131,7 +131,7 @@ def maps(n=2048):
     def make():
         D = data(); sk = H.Skin(V=D['V'], F=D['F'], UV=D['UV'], Fu=D['Fu'], gm=D['gm']); A = H.Atlas(sk, n); P, N = A.P, A.N; J = D['J']; F0, ph, do, ax = frames(); im = gltf.load(f'{H.ROOT}/assets/models/sketchfab/man_blend.glb'); im = im.mat(0).color[..., :3]; h0 = im.shape[0]; X, Y = np.meshgrid((D['uv0'][0] + (np.arange(n) + .5) / n * (D['uv1'][0] - D['uv0'][0])) * h0 - .5, (D['uv0'][1] + (np.arange(n) + .5) / n * (D['uv1'][1] - D['uv0'][1])) * h0 - .5)
         c = A.at(cv2.remap(im.astype(np.float32), X.astype(np.float32), Y.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)); c = H.MT.srgb(np.clip(c, 0, 1)).astype(np.float32); m = c.mean(0); c = m + (c - m) * .9; back = sst(-.1, .45, N @ F0[:, 2]); h = np.zeros(len(P)); r = np.full(len(P), .47)
-        c = c * np.array([1.02, 1.05, 1.07], np.float32) * (1 + .05 * A.noise(60, 4, 3) + .05 * A.noise(420, 3, 4))[..., None]
+        c = c * np.array([.97, 1.07, 1.15], np.float32) * (1 + .05 * A.noise(60, 4, 3) + .05 * A.noise(420, 3, 4))[..., None]
         W = D['W']; from scipy.spatial import cKDTree; near = cKDTree(D['V']).query(P)[1]; fin = W[near][:, 2:].reshape(-1, 5, 3).sum(2)
         for f in range(5):                                                       # knuckles: redness, transverse creases on the back, deeper creases on the palm side
             for j in (0, 1, 2):
@@ -145,6 +145,6 @@ def maps(n=2048):
         for f in range(1, 5): a, b = D['wrist'] + d_ * .030 + k_ * (.006 * (2.4 - f)), J[f, 0]; l = np.linalg.norm(b - a); q = P - a; u = q @ (b - a) / l; dd = np.linalg.norm(np.cross(q, (b - a) / l) - ((np.cross(q, (b - a) / l) @ d_)[:, None] * d_) * 0 - np.outer(q @ n_, 0 * n_), axis=1); lat = np.abs((q - u[:, None] * (b - a) / l) @ norm(np.cross((b - a) / l, n_))); ten = np.maximum(ten, np.exp(-(lat / .0026) ** 2) * sst(0, .3, u / l) * sst(1.12, .85, u / l))
         h += .00045 * ten * bk; po = A.noise(1500, 2, 13); wr = A.noise(520, 3, 14, ridged=True); h += .00004 * po - .00010 * np.clip(wr, 0, 1) * (.4 + .6 * back); r += .05 * A.noise(200, 3, 15) - .05 * sst(.2, .8, A.noise(40, 2, 16)); c *= (1 - .05 * np.clip(wr, 0, 1))[:, None]
         return dict(c=H.u8(H.senc(A.img(c.astype(np.float32)))), n=H.u8(A.normal(h, None, 1.)), r=H.u8(np.clip(A.img(r.astype(np.float32)), .15, .9)))
-    return H.cached(f'handmaps_{VER}_{n}', make)
+    return H.cached(f'handmaps_{VER}c_{n}', make)
 @functools.lru_cache(None)
 def mat(): d = maps(); return H.flesh_mat(d['c'], d['n'], d['r'], .34)

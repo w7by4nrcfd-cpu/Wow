@@ -36,7 +36,7 @@ def set_look(az=61., el=18., E=(9.4, 7.75, 6.05), dusk=0., fill=.75, tint=(1., 1
     global SUN, SUN_E; a, e = np.radians(az), np.radians(el); SUN = np.array([np.sin(a) * np.cos(e), np.sin(e), np.cos(a) * np.cos(e)]); SUN_E = np.array(E, float); LOOK.update(dusk=float(dusk), fill=float(fill), tint=tuple(tint), glow=float(glow), pad=float(pad), cloud=float(cloud)); _env.cache_clear(); _pad.cache_clear(); _pad_mat.cache_clear()
 
 #§layout
-PAD_R = 10.8; HEX = 1.36
+PAD_R = 10.8; HEX = 1.0
 DOOR = dict(center=np.array([0., 1.62, 22.0]), floor_y=.44, width=1.5, height=2.36, normal=np.array([0., 0., -1.]), step_z=18.9)
 LOGO_PANEL = dict(center=np.array([1.62, 2.55, 21.87]), normal=np.array([0., 0., -1.]), up=np.array([0., 1., 0.]), w=.86, h=.56)     # blank, for the client's own artwork
 HUB = (0., 31.2, 4.0); DOME = (13.2, 32.6, 6.6); INF_A = (-12.4, 31.2, 11.0, 2.75, 86.); INF_B = (-21., 45., 12., 2.9, 28.); TOWER = (-4.6, 43.8, 4.7, 10.2); LAB = (10.5, 46.5, 9.5, 2.35, 62.)
@@ -288,6 +288,7 @@ def _terrain(hero, vk, quality):
         if len(F) == 0: continue
         out.append(_tmesh({**p, 'V': V}, F, i))
     return out
+#§pad
 def pad(scene):
     """Sintered-regolith landing slabs with real joints, wear and dust."""
     scene.extra['mars_pad'] = _pad()
@@ -298,7 +299,7 @@ def _pad():
         for x, z, y, tx, tz in _hexes():
             m = b.rot('y', 60 * r.integers(6)); V = m.V.copy(); V[:, 1] += V[:, 0] * tx + V[:, 2] * tz + y; V += [x, 0, z]; m = g.Mesh(V, m.F).smooth(35); m = m.boxuv(1.7, r.uniform(0, 1, 2)); o.append(m)
         m = g.join(o); return dict(V=m.V, F=m.F, N=m.N, UV=m.UV)
-    d = _cached('pad_' + _ver('layout', 'height', 'terrain'), mk); return to_mi(_m32(d['V'], d['F'], d['N'], d['UV']), _pad_mat(), 'mars_pad')
+    d = _cached('pad_' + _ver('layout', 'height', 'pad'), mk); return to_mi(_m32(d['V'], d['F'], d['N'], d['UV']), _pad_mat(), 'mars_pad')
 def _hexq(p):
     """Per-hit slab maths: distance to the joint, per-slab random 0..1."""
     a, b, k3 = HEX, float(HEX * np.sqrt(3) / 2), float(np.sqrt(3) / 2); best = None
@@ -314,15 +315,24 @@ def _padmask(n=3600, L=12.2):
         X, Z = np.meshgrid(a[i:i + 300], a, indexing='ij'); X, Z = X.ravel(), Z.ravel(); q = np.flatnonzero(np.hypot(X, Z) < PAD_R + .9); dh, mk = _imprint(X[q], Z[q]); w = np.clip(.72 + 1.5 * g.fbm(np.c_[X[q], Z[q]] / .55, 1, 3, seed=77), .1, 1.15); m = np.zeros(len(X)); m[q] = (smooth(-dh, .0125, .0215) * .80 + .20 * mk) * w; o[i:i + 300] = np.clip(m.reshape(-1, n) * 255, 0, 255)          # lugs lift the dust, the gaps between them keep it
     return dict(m=o)
 @functools.lru_cache(None)
+def paint_wear():
+    """Chipping of the pad markings: luminance rank (0..1, uniform) of a worn painted floor."""
+    w = srgb(_img('concrete_floor_painted', 'diff', 1024)) @ np.array([.3, .5, .2]); w = np.argsort(np.argsort(cv2.GaussianBlur(w.astype(np.float32), (0, 0), .7).ravel())).reshape(w.shape) / w.size; return _t2(w)
+def paint_keep(w, n, n2, n4, e):
+    """0..1 paint left at a point: chips from w, whole patches gone where the coarse noises n (3.7 m) and n2 (.6 m) are low, bare along the joints (e = distance to the joint). About a quarter of the paint is missing."""
+    return _smr(.25, .36, w + .13 * n2 + .10 * n + .05 * n4) * _smr(.012, .030, e + .006 * n4)
+@functools.lru_cache(None)
 def _pad_mat():
-    _tx(); mk = mi.Texture2f(mi.TensorXf(_cached('padmask_' + _ver('layout', 'height') + 'b', _padmask)['m'][..., None].astype(np.float32) / 255), wrap_mode=dr.WrapMode.Clamp); c = srgb(_img('hangar_concrete_floor', 'diff', 2048)); l = c.mean(2, keepdims=True); tex = _t2((np.clip(l / l.mean(), .3, 1.8) ** 1.2)[..., 0]); BASE, WHITE, YELLOW = srgb('#6B645E'), np.array([.60, .575, .52]), np.array([.76, .625, .010]); ex = lambda x: mi.Color3f(*[float(v) for v in x])
+    _tx(); wt = paint_wear(); mk = mi.Texture2f(mi.TensorXf(_cached('padmask_' + _ver('layout', 'height') + 'b', _padmask)['m'][..., None].astype(np.float32) / 255), wrap_mode=dr.WrapMode.Clamp); c = srgb(_img('hangar_concrete_floor', 'diff', 2048)); l = c.mean(2, keepdims=True); tex = _t2((np.clip(l / l.mean(), .3, 1.8) ** 1.2)[..., 0]); BASE, WHITE, YELLOW = srgb('#6B645E'), np.array([.60, .575, .52]), np.array([.76, .625, .010]); ex = lambda x: mi.Color3f(*[float(v) for v in x])
     def col(si, ac=True):
         p = si.p; e, h = _hexq(p); T = _tx()['noise']; q = mi.Point2f(p.x * (.55 + .02 * 0), p.z * .55); v = tex.eval(q, ac)[0] * (.80 + .36 * h); n = T.eval(mi.Point2f(p.x, p.z) / 3.7, ac)[0]; n2 = T.eval(mi.Point2f(p.x, p.z) / .61, ac)[0]; n4 = T.eval(mi.Point2f(p.x, p.z) / .083, ac)[0]; r = dr.sqrt(p.x * p.x + p.z * p.z); c = ex(BASE) * v * dr.clip(1 + .06 * n4 + .05 * n2, .7, 1.3)
-        band = lambda x, w: _smr(w + .012, w - .012, dr.abs(x)); lane = band(p.x, .10) * dr.select((r > 6.2) & (p.z > 0) & (p.z - 1.6 * dr.floor(p.z / 1.6) < .95), 1., 0.); wear = _smr(-1.05, .05, n * .35 + n2 * .40 + n4 * .16) * .94; a8 = dr.atan2(p.x, p.z) * 4 / np.pi; a8 = (a8 - .5 - dr.round(a8 - .5)) * np.pi / 4 * r          # touchdown marking: broad white ring, brand-yellow inner ring, eight short ticks, dashed lane to the lock
+        band = lambda x, w: _smr(w + .012, w - .012, dr.abs(x)); lane = band(p.x, .10) * dr.select((r > 6.2) & (p.z > 0) & (p.z - 1.6 * dr.floor(p.z / 1.6) < .95), 1., 0.); wear = paint_keep(wt.eval(_rot(p, .7, 1.45), ac)[0], n, n2, n4, e); a8 = dr.atan2(p.x, p.z) * 4 / np.pi; a8 = (a8 - .5 - dr.round(a8 - .5)) * np.pi / 4 * r          # touchdown marking: broad white ring, brand-yellow inner ring, eight short ticks, dashed lane to the lock
         white = dr.maximum(dr.maximum(band(r - 8.55, .27), lane * dr.select(r > 9.1, 1., 0.)), band(a8, .11) * band(r - 7.35, .55)); c = c + (ex(WHITE) * dr.clip(v, .7, 1.15) - c) * (white * wear); c = c + (ex(YELLOW) * dr.clip(v, .7, 1.15) - c) * (band(r - 4.45, .24) * wear)
-        s = .74 * dr.exp(-r * r / (7. + 3. * n + 1.2 * n2)) + .10 * _smr(-.2, 1.2, n) * dr.exp(-r * r / 60.); s = dr.clip(s, 0, 1); return c + (ex((.028, .024, .022)) - c) * s
+        th = dr.atan2(p.x, p.z); s1 = T.eval(mi.Point2f(th * 1.27324, r * .030 + .2), ac)[0]; s2 = T.eval(mi.Point2f(th * 3.81972 + .3, r * .055), ac)[0]          # blast streaks away from the touch-down point, the same as in the close view (s06_landing)
+        s = .78 * dr.exp(-r * r / (7. + 3. * n + 1.2 * n2)) + .66 * _smr(.1, 1.7, s1 + .5 * s2) * dr.exp(-r * r / 40.); s = dr.clip(s, 0, .92); return c + (ex((.028, .024, .022)) - c) * s
     def du(si, ac=True):
-        p = si.p; e, h = _hexq(p); T = _tx()['noise']; n = T.eval(mi.Point2f(p.x, p.z) / 7.3, ac)[0]; n2 = T.eval(mi.Point2f(p.x, p.z) / 1.3, ac)[0]; n3 = T.eval(mi.Point2f(p.x, p.z) / .23, ac)[0]; r2 = p.x * p.x + p.z * p.z; k = .22 + .17 * n + .09 * n2 + .05 * n3 + .50 * dr.exp(-e / .045) + .30 * _smr(78., 124., r2) - .30 * dr.exp(-r2 / 16.) + .12 * (h - .5) - .62 * mk.eval(mi.Point2f(p.z, p.x) / 24.4 + .5, ac)[0] - .14 * _smr(.40, .20, dr.abs(dr.sqrt(r2) - 4.45)); return dr.clip(k, .02, .97)
+        p = si.p; e, h = _hexq(p); T = _tx()['noise']; n = T.eval(mi.Point2f(p.x, p.z) / 7.3, ac)[0]; n2 = T.eval(mi.Point2f(p.x, p.z) / 1.3, ac)[0]; n3 = T.eval(mi.Point2f(p.x, p.z) / .23, ac)[0]; r2 = p.x * p.x + p.z * p.z; k = .22 + .17 * n + .09 * n2 + .05 * n3 + .50 * dr.exp(-e / .045) + .30 * _smr(78., 124., r2) - .30 * dr.exp(-r2 / 16.) + .12 * (h - .5) - .62 * mk.eval(mi.Point2f(p.z, p.x) / 24.4 + .5, ac)[0]; u, v = p.x * .949 + p.z * .316, p.z * .949 - p.x * .316; k += .62 * _smr(.35, 1.5, T.eval(mi.Point2f(u / 5.2, v / 21.), ac)[0] + .45 * n2 + .2 * n3) * _smr(2., 5., r2)          # tongues of sand that the wind draws across slabs and paint
+        return dr.clip(k, .02, .97)
     pr = LOOK['pad']; rg = lambda si, ac=True: dr.clip(pr + .10 * _tx()['noise'].eval(mi.Point2f(si.p.x, si.p.z) / 1.9, ac)[0], .45, .97)
     base = {'type': 'twosided', 'bsdf': {'type': 'normalmap', 'normalmap': {'type': 'bitmap', 'bitmap': mi.Bitmap(np.ascontiguousarray(_img('hangar_concrete_floor', 'nor_gl', 2048))), 'raw': True}, 'bsdf': {'type': 'principled', 'base_color': _fn('padc', col), 'roughness': _fn('padr', rg), 'specular': .28 if pr < .8 else .12}}}
     return Mat(raw={'type': 'blendbsdf', 'weight': _fn('padd', du), 'bsdf_0': base, 'bsdf_1': _dust_bsdf()})
@@ -353,9 +363,12 @@ def _mesas(vk):
     if cam is not None: F = F[(d['N'][F].sum(1) * (cam.pos.astype(np.float32) - d['V'][F[:, 0]])).sum(1) > -.25 * 3 * np.linalg.norm(cam.pos.astype(np.float32) - d['V'][F[:, 0]], axis=1)]          # far sides are never seen; the near shell alone casts the shadow
     return to_mi(_m32(d['V'], F, d['N'], d['UV']), _mesa_mat(), 'mars_mesas')
 @functools.lru_cache(None)
-def _mesa_mat():
-    H, W = 1024, 512; y, x = np.mgrid[:H, :W]; P = np.stack([np.cos(x / W * 2 * np.pi) * .16 * W / 5, np.sin(x / W * 2 * np.pi) * .16 * W / 5, y / 26.], -1).reshape(-1, 3); w = g.fbm(P / 3, 1, 4, seed=3).reshape(H, W); q = y / H * 512 + 13 * w; b = g.fbm(np.c_[q.ravel() / 47, np.zeros(H * W)], 1, 6, seed=4).reshape(H, W); n = g.fbm(P * [1, 1, .25], 1, 5, seed=5).reshape(H, W); st = g.fbm(P * [5., 5., .10], 1, 4, seed=6).reshape(H, W); b = b * (.35 + 1.1 * smooth(g.fbm(P * .35, 1, 3, seed=7).reshape(H, W), -.3, .3)) + .35 * st          # beds fade in and out, dark varnish streaks run down the cliffs
-    c = lerp(RUST * .95, PALE * .9, smooth(b, -.25, .25)[..., None]); c = lerp(c, DARK, (.45 * smooth(-b + .9 * n, .02, .4))[..., None]); c = c * (1 + .5 * n)[..., None]; return Mat(color=np.clip(np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055), 0, 1).astype(np.float32), rough=.95, uv=1.)
+def _mesa_mat(strata=0.):
+    """strata 0..1: sharper level beds and fewer varnish streaks, for a mesa that stands close behind the subject."""
+    H, W = 1024, 512; y, x = np.mgrid[:H, :W]; P = np.stack([np.cos(x / W * 2 * np.pi) * .16 * W / 5, np.sin(x / W * 2 * np.pi) * .16 * W / 5, y / 26.], -1).reshape(-1, 3); w = g.fbm(P / 3, 1, 4, seed=3).reshape(H, W); q = y / H * 512 + 13 * w; b = g.fbm(np.c_[q.ravel() / 47, np.zeros(H * W)], 1, 6, seed=4).reshape(H, W); n = g.fbm(P * [1, 1, .25], 1, 5, seed=5).reshape(H, W); st = g.fbm(P * [5., 5., .10], 1, 4, seed=6).reshape(H, W); b = b * (.35 + 1.1 * smooth(g.fbm(P * .35, 1, 3, seed=7).reshape(H, W), -.3, .3)) + .35 * (1 - .8 * strata) * st          # beds fade in and out, dark varnish streaks run down the cliffs
+    c = lerp(RUST * .95, PALE * .9, smooth(b, -.25, .25)[..., None]); c = lerp(c, DARK, (.45 * smooth(-b + .9 * n, .02, .4))[..., None]); c = c * (1 + .5 * n)[..., None]
+    if strata: q = y / H * 512 + 5 * w; f = lambda d, o, sd: g.fbm(np.c_[q.ravel() / d, np.full(H * W, .5)], 1, o, seed=sd).reshape(H, W); k = smooth(f(30, 3, 21), -.16, .16); l = smooth(f(8.5, 3, 22), -.02, .20); c = lerp(c, lerp(RUST * .55, PALE * 1.05, k[..., None]) * (1 - .45 * l + .5 * n)[..., None], .85 * strata)          # massive pale and dark beds, each split by thin shaded partings
+    return Mat(color=np.clip(np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055), 0, 1).astype(np.float32), rough=.95, uv=1.)
 
 #§rocks
 ROCKS = [('moon_rock_01', 0), ('moon_rock_03', 0), ('moon_rock_05', 0), ('moon_rock_07', 0), ('rock_07', 0), ('namaqualand_boulder_02', 1), ('namaqualand_boulder_04', 1), ('namaqualand_boulder_06', 1)]
@@ -566,16 +579,16 @@ def open_shadows(x, k=2.5, knee=.03):
     l = (x @ np.array([.2126, .7152, .0722], np.float32))[..., None]; return x * (1 + k * np.exp(-l / knee))
 def washers():
     """Wall lights that stand on the sand and graze the big shells from below: [(lamp, aim point)]. outpost() draws the fixtures."""
-    o = [((-9.6, 27.7), (-9.9, 1.7, 30.)), ((-15.2, 27.5), (-15., 1.7, 30.)), ((-8.4, 38.4), (-6.8, 3.6, 41.)), ((-1.2, 38.6), (-3.0, 3.6, 40.6)), ((-22.6, 38.4), (-21.6, 1.8, 41.6)), ((-17.6, 39.6), (-19.6, 1.8, 42.4))]
+    o = [((-9.4, 26.7), (-9.8, 2.0, 30.)), ((-15.2, 26.6), (-15., 2.0, 30.)), ((-8.4, 38.4), (-6.8, 3.6, 41.)), ((-1.2, 38.6), (-3.0, 3.6, 40.6)), ((-22.6, 38.4), (-21.6, 1.8, 41.6)), ((-17.6, 39.6), (-19.6, 1.8, 42.4))]
     for x, z, H, r, k in SHELLS: o += [((x + 6.4 * np.cos(b), z + 6.4 * np.sin(b)), (x, 5., z)) for b in (-2.3, -.8)]
-    return [(np.array([x, float(height(x, z)) + .34, z]), np.array(q, float)) for (x, z), q in o]
+    return [(np.array([x, float(height(x, z)) + .62, z]), np.array(q, float)) for (x, z), q in o]
 def lamps(t=0.):
     """Practical lights of the settlement for relight(): (position, axis, cos inner, cos outer, intensity rgb, range). Axis None = omni. The sun owns every long shadow: all of these are small local pools."""
     W, C, A_ = np.array([1., .80, .56]), np.array([1., .93, .82]), np.array([1., .55, .16]); dn = np.array([0, -1., 0]); o = []; ad = lambda p, d, ci, co, I, r: o.append((np.asarray(p, float), None if d is None else g.norm(np.asarray(d, float)), np.cos(np.radians(ci)), np.cos(np.radians(co)), np.asarray(I, float), float(r)))
     for s in (-1, 1): ad((s * 1.9, 3.98, 21.62), (s * .35, -3.0, -2.3), 18, 62, C * 210, 11.5); ad((s * .7, 3.0, 21.45), (0, -1, -.25), 30, 75, W * 12, 6)
     for x, z, a in POSTS: a = np.radians(a); ad((x + .85 * np.sin(a), 4.2, z + .85 * np.cos(a)), (.25 * np.sin(a), -1, .25 * np.cos(a)), 22, 70, W * 120, 8.5)
-    for p, q in washers(): ad(p, q - p, 14, 52, W * 17, 9)
-    for i in range(14): a = 2 * np.pi * (i + .5) / 14; ad((11.7 * np.sin(a), .42, 11.7 * np.cos(a)), None, 0, 0, A_ * 4.2 * (.5 + .5 * np.exp(-((t * .9 - i / 14) % 1) * 6)), 3.6)
+    for p, q in washers(): ad(p, q - p, 14, 52, W * 9.5, 9)
+    for i in range(14): a = 2 * np.pi * (i + .5) / 14; ad((KERB * np.sin(a), .80, KERB * np.cos(a)), None, 0, 0, A_ * 4.2 * (.5 + .5 * np.exp(-((t * .9 - i / 14) % 1) * 6)), 3.6)
     for p in bollards(): ad(p + [0, .62, 0], None, 0, 0, W * 1.5, 2.6)
     for a in np.arange(12) * np.pi / 6: ad((DOME[0] + 7.6 * np.cos(a), 1.7, DOME[1] + 7.6 * np.sin(a)), None, 0, 0, np.array([1., .93, .66]) * 3., 5.5)
     for x, z, L, r in TUNNELS: [ad((x + q * L, height(x + q * L, z + s * (r + 1.)) + 1.6, z + s * (r + 1.)), None, 0, 0, np.array([1., .90, .62]) * 5., 6.5) for q in (-.4, -.13, .13, .4) for s in (-1, 1)]
@@ -703,8 +716,12 @@ def _mats():
     def gc(si, ac=True): k = dr.clip((al(si, ac) - .18) / .4, 0, 1); a = mi.Color3f(.028, .032, .033); b = mi.Color3f(*[float(v) for v in DUST * .75]); return a + (b - a) * k
     d['domeglass'] = Mat(raw={'type': 'mask', 'opacity': _fn('dga', al), 'nested': {'type': 'twosided', 'bsdf': {'type': 'principled', 'base_color': _fn('dgc', gc), 'roughness': .06, 'specular': .6, 'clearcoat': 1., 'clearcoat_gloss': .99}}})
     d['leafa'] = Mat(color=(.105, .180, .062), rough=.45, spec=.4, sheen=.2); d['leafb'] = Mat(color=(.060, .120, .045), rough=.42, spec=.45); d['leafc'] = Mat(color=(.200, .235, .100), rough=.5); d['stem'] = Mat(color=(.13, .12, .05), rough=.7); d['soil'] = Mat(color=(.05, .032, .022), rough=.95); d['tray'] = Mat(color=(.55, .55, .54), rough=.4); d['fruit'] = Mat(color=(.55, .05, .02), rough=.25, coat=.6)
-    d['printed'] = D(M.Mat(color=np.clip(_img('brushed_concrete', 'diff', 1024) ** .70 * srgb('#efe2d2') ** .40, 0, 1), rough=.85, normal=_img('brushed_concrete', 'nor_gl'), uv=1.9), top=.55, low=.6, hs=1.2, base=.06, scale=4.); d['led_p'] = Mat(color=(.8, .8, .8), emit=(24., 15., 7.)); d['glow'] = Mat(color=(.5, .5, .5), rough=.15, coat=1., emit=(.62, .42, .24)); d['portlit'] = Mat(color=(.02, .02, .02), rough=.05, coat=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap(_interior() * np.array([1.05, .82, .60])), 'raw': True}, uv=1.); d['winlit'] = Mat(color=(.02, .02, .02), rough=.05, coat=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap(_interior() * np.array([2.3, 1.75, 1.20])), 'raw': True}, uv=1.); d['film'] = Mat(color=(.24, .25, .21), rough=.7, spec=.12, emit={'type': 'bitmap', 'bitmap': mi.Bitmap(_film() * np.float32(.50)), 'raw': True}, uv=1.)
-    d['grow'] = Mat(color=(.8, .8, .8), emit=(4.6, 3.35, 2.75)); d['led_w'] = Mat(color=(.8, .8, .8), emit=(6.4, 4.9, 3.3)); d['led_s'] = Mat(color=(.8, .8, .8), emit=(3.0, 2.3, 1.55)); d['redlamp'] = Mat(color=(.4, .02, .02), emit=(26., 1.4, .5)); d['cabin'] = Mat(color=(.62, .60, .56), rough=.5); d['screen'] = _scrmat(); return d
+    d['printed'] = D(M.Mat(color=np.clip(_img('brushed_concrete', 'diff', 1024) ** .70 * srgb('#efe2d2') ** .40, 0, 1), rough=.85, normal=_img('brushed_concrete', 'nor_gl'), uv=1.9), top=.55, low=.6, hs=1.2, base=.06, scale=4.); d['led_p'] = Mat(color=(.8, .8, .8), emit=(24., 15., 7.)); d['glow'] = Mat(color=(.5, .5, .5), rough=.15, coat=1., emit=(.62, .42, .24)); d['portlit'] = Mat(color=(.02, .02, .02), rough=.05, coat=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap(_interior() * np.array([1.05, .82, .60])), 'raw': True}, uv=1.); d['winlit'] = Mat(color=(.02, .02, .02), rough=.05, coat=1., emit={'type': 'bitmap', 'bitmap': mi.Bitmap(_interior() * np.array([2.3, 1.75, 1.20])), 'raw': True}, uv=1.); 
+    op = lambda si, ac=True: dr.clip(.10 + .26 * (1 - dr.minimum(dr.abs(si.wi.z), 1)) ** 4 + .42 * _smr(.50, 1.05, si.uv.y + .10 * _tri(_tx()['noise'], si, 5., ac)) + .035 * _tri(_tx()['noise'], si, 1.1, ac), .05, .85); fc = lambda si, ac=True: (lambda k: mi.Color3f(.66, .68, .60) * (1 - k) + mi.Color3f(*[float(v) for v in DUST * 1.05]) * k)(_smr(.55, 1.15, si.uv.y + .10 * _tri(_tx()['noise'], si, 3., ac)))
+    d['film'] = Mat(raw={'type': 'mask', 'opacity': _fn('film_o', op), 'nested': {'type': 'principledthin', 'base_color': _fn('film_c', fc), 'roughness': .85, 'eta': 1.25, 'diff_trans': 1.1, 'spec_trans': 0.}}, uv=1.)          # milky film: a good part of the light and of the view goes straight through, the rest is scattered to both sides
+    d['drift'] = Mat(raw=_dust_bsdf()); d['led_dim'] = Mat(color=(.5, .5, .5), emit=(.55, .40, .25))
+    d['grow'] = Mat(color=(.8, .8, .8), emit=(4.6, 3.35, 2.75)); d['grow_t'] = Mat(color=(.7, .7, .7), emit=(1.0, .76, .58)); d.update({k: Mat(raw={'type': 'principledthin', 'base_color': {'type': 'rgb', 'value': list(c)}, 'roughness': .6, 'eta': 1.25, 'diff_trans': 1.2, 'spec_trans': 0.}) for k, c in (('crop_a', (.30, .52, .14)), ('crop_b', (.13, .30, .09)), ('crop_c', (.55, .62, .22)))})          # crops of the film greenhouses, seen against the sun: light comes through the leaves
+    d['led_w'] = Mat(color=(.8, .8, .8), emit=(6.4, 4.9, 3.3)); d['led_s'] = Mat(color=(.8, .8, .8), emit=(3.0, 2.3, 1.55)); d['redlamp'] = Mat(color=(.4, .02, .02), emit=(26., 1.4, .5)); d['cabin'] = Mat(color=(.62, .60, .56), rough=.5); d['screen'] = _scrmat(); return d
 def bolts(K, P, N, s=1., key='steel', tf=None):
     if len(P) and not K.lod: K.add(_inst(_bolt(), [on(p, n) @ g.S(s) for p, n in zip(P, N)]), key, tf)
 
@@ -961,14 +978,22 @@ def service(K):
     for P, q in (([[2.9, .1, 21.6], [3.0, .04, 20.4], [2.2, .05, 19.4], [3.4, .06, 18.6], [4.6, .05, 19.6], [4.4, .08, 21.0]], .028), ([[-2.4, .4, 22.3], [-2.9, .06, 21.2], [-4.3, .05, 20.2], [-5.6, .06, 20.9], [-6.6, .5, 20.6]], .034)): c = g.catmull(P, 90); c[:, 1] = np.maximum(c[:, 1], height(c[:, 0], c[:, 2]) + q * .7); K.add(g.tube(c, q, 10), 'orange' if q < .03 else 'cable')
     with K.at(g.T(5.0, .5, 19.9) @ g.R('y', 40)): [K.add(g.cyl(.5, .04, .01, 40, 'x').move(s * .28, 0, 0), 'yellow') for s in (-1, 1)]; K.add(g.cyl(.34, .52, 0, 40, 'x'), 'cable'); K.add(g.coil(.35, .024, .5, 10, 30, 'y').rot('z', 90), 'cable')
     radiators(K, g.T(-9.2, .1, 25.2) @ g.R('y', 184), 5, 1.2, 1.7)
+KERB = 11.24
+def _kerb():
+    """Angles of the kerb blocks round the landing pad; open at the lock lane and where the wheel track crosses."""
+    a = 2 * np.pi * (np.arange(56) + .5) / 56; x, z = KERB * np.sin(a), KERB * np.cos(a); return a[~((np.abs(x) < 2.9) & (z > 0) | (np.hypot(np.abs(x) - 8.95, z - 6.6) < 1.9))]
 def rim(K):
-    """Kerb of cast blocks round the landing pad with a thin light line on the inner edge; open at the lock lane and where the wheel track crosses."""
-    n = 56; b = g.box(1.20, .34, .30, .035).move(y=.02); li = g.box(.90, .018, .045, .006, 1).move(0, .189, -.075); w = []; y_ = []; l = []
-    for i in range(n):
-        a = 2 * np.pi * (i + .5) / n; x, z = 11.24 * np.sin(a), 11.24 * np.cos(a)
-        if (abs(x) < 2.9 and z > 0) or np.hypot(abs(x) - 8.95, z - 6.6) < 1.9: continue
-        M_ = g.T(x, 0, z) @ g.R('y', np.degrees(a)); (y_ if i % 7 in (0, 1) else w).append(M_); l.append(M_)
-    K.add(_inst(b, w), 'ivory'); K.add(_inst(b, y_), 'yellow'); K.add(_inst(li, l), 'led_s')
+    """Kerb of cast blocks round the pad, knocked about a little, with a light line along the inner top edge (three segments are dead, two run dim) and sand blown against it."""
+    r = rng('kerb'); A_ = _kerb(); b = g.extrude([(-.21, -.20), (-.21, .09), (-.115, .19), (-.10, .41), (.10, .41), (.115, .19), (.21, .09), (.21, -.20)], 1.185, .018, 2).rot('y', 90); li = g.join([g.box(.93, .030, .062, .008, 1).move(0, .413, -.072), g.box(.98, .014, .085, .004, 1).move(0, .407, -.070)]); slot = g.join([g.box(.20, .10, .45, .012, 1).move(q * .36, -.0, 0) for q in (-1, 1)]); w, y_, on_, off, dim, sl = [], [], [], [], [], []
+    for i, a in enumerate(A_):
+        M_ = g.T(KERB * np.sin(a) + r.normal(0, .012), r.normal(0, .010), KERB * np.cos(a) + r.normal(0, .012)) @ g.R('y', np.degrees(a) + r.normal(0, .8)) @ g.R('x', r.normal(0, .8)) @ g.R('z', r.normal(0, .5)); n = round(a / (2 * np.pi) * 56 - .5); (y_ if n % 7 in (0, 1) else w).append(M_); (off if n in (4, 25, 32, 41) else dim if n in (24, 37, 50) else on_).append(M_); sl.append(M_ @ g.T(0, .12, 0))
+    K.add(_inst(b, w), 'ivory'); K.add(_inst(b, y_), 'yellow'); K.add(_inst(li, on_), 'led_s'); K.add(_inst(li, dim), 'led_dim'); K.add(_inst(li, off), 'grey'); K.add(_inst(slot, sl), 'dark'); K.add(_banks(), 'drift')
+def _banks():
+    """Sand piled against the kerb: knee-high drifts on the windward side (the wind comes from -Z), thin collars elsewhere, a few blocks nearly buried. The rim of the mesh dives deep: outside the end pose of the colony camera the coarse ground lies lower."""
+    T, R = np.meshgrid(np.linspace(0, 2 * np.pi, 1700), np.r_[np.linspace(10.2, 11.02, 14), np.linspace(11.08, 11.40, 7), np.linspace(11.46, 14.2, 34)], indexing='ij'); X, Z = R * np.sin(T), R * np.cos(T); f = lambda s_, o, sd: g.fbm(np.stack([X / s_, Z / s_, 0 * X], -1).reshape(-1, 3), 1., o, seed=sd).reshape(X.shape); ax = lambda s_, o, sd: g.fbm(np.stack([np.sin(T) * KERB / s_, np.cos(T) * KERB / s_, 0 * T], -1).reshape(-1, 3), 1., o, seed=sd).reshape(X.shape)          # ax: noise that only depends on the angle
+    A_ = _kerb(); d = np.abs((T[:, :1] - A_[None] + np.pi) % (2 * np.pi) - np.pi).min(1)[:, None]; on_ = smooth(d, .075, .050); wind = smooth(np.cos(T - np.radians(162)), -.35, .85); n = ax(3.4, 2, 701) + .10 * ax(.9, 1, 702)          # long swells only: the low sun rakes along the kerb and draws every short ridge
+    H = on_ * (.05 + .30 * wind) * np.clip(.66 + 2.2 * n, .05, 1.65); L = .55 + 2.2 * H; o = R - 11.36; i = 11.12 - R; e = np.where(o > 0, np.clip(1 - o / L, 0, 1) ** 1.6, np.where(i > 0, .62 * np.clip(1 - i / (.7 * L), 0, 1) ** 1.6, 1. - .38 * smooth(-o / .24, 0, 1))); h = H * e * (1 + .30 * f(.42, 3, 703)) + .007 * np.sin((o * 1.1 + .22 * f(1.1, 2, 704)) * 2 * np.pi / .17) * smooth(H * e, .03, .12) * smooth(H * e, .34, .2)
+    Y = height(X, Z) + h - .045 * smooth(h, .035, .0) - .30 * smooth(h, .010, .0); V = np.stack([X, Y, Z], -1).reshape(-1, 3); F = _faces(*X.shape); hh = h.ravel(); F = F[(hh[F] > 0).any(1)]; m = g.Mesh(V, F); u = m.fn()[:, 1].sum(); return g.Mesh(V, F if u > 0 else F[:, ::-1]).smooth(180)
 def _static(lod=0):
     K = Kit(); K.lod = lod; rim(K); airlock(K); hub(K)
     corridor(K, (0, 26.1), (0, 27.4)); corridor(K, (4.0, 31.45), (6.75, 32.0)); corridor(K, (-6.85, 31.2), (-3.95, 31.2), y=1.75); corridor(K, (-1.0, 35.0), (-3.0, 39.5)); corridor(K, (1.9, 34.6), (6.4, 42.8), y=1.75) if False else None; corridor(K, (2.2, 34.5), (5.6, 43.6), y=1.8)
@@ -997,7 +1022,7 @@ def beacons(scene, t):
     """Blinking obstruction lights, pad edge markers (chase towards the lock)."""
     K = Kit(); red = np.array([9., .30, .12]) * (.15 + .85 * float((t * .8) % 1 < .22)); o = [(g.sphere(.10, 20, 12).move(MAST[0], 13.72, MAST[1]), red), (g.sphere(.085, 20, 12).move(TOWER[0] + .3, 12.8, TOWER[1] - 1.2), red)]
     for i in range(14):
-        a = 2 * np.pi * (i + .5) / 14; x, z = 11.7 * np.sin(a), 11.7 * np.cos(a); y = height(x, z); on_ = .5 + .5 * np.exp(-((t * .9 - i / 14) % 1) * 6); K.add(g.lathe([(.12, -.05), (.12, .03), (.07, .05), (.06, .16), (0, .16)], 24).move(x, y, z).smooth(40), 'dark'); K.add(g.lathe([(.075, .25), (.085, .26), (.085, .28), (0, .30)], 24).move(x, y, z).smooth(40), 'grey'); o.append((g.cyl(.052, .09, .01, 20).move(x, y + .205, z).smooth(40), np.array([8.5, 3.9, .9]) * on_))
+        a = 2 * np.pi * (i + .5) / 14; X = g.T(KERB * np.sin(a), 0, KERB * np.cos(a)); K.add(g.lathe([(.055, -.1), (.055, .02), (.034, .06), (.030, .60), (.075, .63), (.075, .655), (0, .655)], 24).smooth(40), 'dark', X); K.add(g.lathe([(.080, .80), (.088, .81), (.088, .835), (.05, .86), (0, .865)], 24).smooth(40), 'grey', X); K.add([(g.cyl(.006, .16, 0, 6).move(.080 * np.cos(q), .73, .080 * np.sin(q)), 'dark') for q in np.arange(4) * np.pi / 2 + .4], None, X); on_ = .5 + .5 * np.exp(-((t * .9 - i / 14) % 1) * 6); o.append((g.cyl(.060, .145, .012, 20).move(y=.728).smooth(40).tf(X), np.array([8.5, 3.9, .9]) * on_))
     scene.add(*glows(o)); return K
 @functools.lru_cache(1)
 def _static_mi(lod=0):
@@ -1011,7 +1036,7 @@ def colony(scene, t=0., door=0., lod=0):
     K = beacons(scene, t); dish(K, t); door_leaf(K, float(door)); [scene.add(m, k_m) for k, ms in K.d.items() for k_m in [_mats()[k]] for m in ms]
 
 #§outpost
-SOLAR = [(29.5 + 9.3 * j, 16. + 6.1 * i) for i in range(5) for j in range(5)] + [(-35. - 9.3 * j, 23. + 6.1 * i) for i in range(4) for j in range(4)]          # table centres x z
+SOLAR = [(29.6 + 9.6 * j, 2. + 9.4 * i) for i in range(5) for j in range(5)] + [(-35. - 9.6 * j, 14. + 9.4 * i) for i in range(4) for j in range(4)]          # table centres x z; the rows stand far enough apart to walk between them and not to shade each other
 SHELLS = [(14.5, 68., 14.5, 3.7, 0), (-8.5, 64., 11.5, 3.4, 1), (3., 86., 17., 4.1, 2)]                                                                     # printed towers: x z height radius seed
 TUNNELS = [(41., 52.5, 27., 3.3), (43.5, 61.5, 27., 3.3), (46., 70.5, 27., 3.3)]                                                                            # greenhouses: x z length radius (axis along X)
 POSTS = ((3.5, 19.6, 160), (-4.4, 18.9, 205), (12.2, 8.6, 120), (-12.6, 6.8, 240), (7.6, 21.2, 170))                                                          # lamp posts: x z heading of the arm
@@ -1020,10 +1045,10 @@ def _yard(x, z, r=2.): a = np.linspace(0, 2 * np.pi, 9)[:-1]; return height(x + 
 def solar(K):
     """Low-tilt arrays: 5 x 2 framed modules per table."""
     r = rng('solar'); W, L_ = 1.66, 2.25; a_, b_ = .745, 1.035
-    def glass(X, Z): u, v = r.normal(0, .012, 2); q = np.array([[-a_, -b_], [a_, -b_], [a_, b_], [-a_, b_]]); return g.Mesh(np.c_[X + q[:, 0], .036 + q[:, 0] * u + q[:, 1] * v, Z + q[:, 1]], [[0, 2, 1], [0, 3, 2]], [g.norm(np.array([-u, 1., -v]))] * 4, np.array([[0, 0], [.75, 0], [.75, 1], [0, 1]]) + r.integers(0, 8, 2) / 8)          # every module sits a little differently, so each mirrors its own bit of sky
+    def glass(X, Z): u, v = r.normal(0, .010, 2); q = np.array([[-a_, -b_], [a_, -b_], [a_, b_], [-a_, b_]]); return g.Mesh(np.c_[X + q[:, 0], .029 + abs(u) * a_ + abs(v) * b_ + q[:, 0] * u + q[:, 1] * v, Z + q[:, 1]], [[0, 2, 1], [0, 3, 2]], [g.norm(np.array([-u, 1., -v]))] * 4, np.array([[0, 0], [.75, 0], [.75, 1], [0, 1]]) + r.integers(0, 8, 2) / 8)          # every module sits a little differently, so each mirrors its own bit of sky; its lowest corner stays above the frame
     fr = g.box(1.62, .05, 2.20, .008); top = g.join([fr.move((i - 2) * W, 0, (j - .5) * L_) for i in range(5) for j in range(2)])
     for x, z in SOLAR:
-        y = _yard(x, z, 3.).max() + 1.35; A_ = g.T(x, y, z) @ g.R('y', 4 + r.normal(0, .9)) @ g.R('x', -13 + r.normal(0, 2.2)); K.add(top, 'alu', A_); K.add(g.join([glass((i - 2) * W, (j - .5) * L_) for i in range(5) for j in range(2)]), 'solar', A_); [K.add(g.box(5 * W, .08, .07, .01), 'steel', A_ @ g.T(0, -.07, q)) for q in (-1.3, 1.3)]; K.add(g.cyl(.075, 5 * W + .3, .01, 16, 'x'), 'alu', A_ @ g.T(0, -.16, 0))
+        y = _yard(x, z, 3.).max() + 1.35; A_ = g.T(x, y, z) @ g.R('y', 4 + r.normal(0, .4)) @ g.R('x', -13 + r.normal(0, 1.0)); K.add(top, 'alu', A_); K.add(g.join([glass((i - 2) * W, (j - .5) * L_) for i in range(5) for j in range(2)]), 'solar', A_); [K.add(g.box(5 * W, .08, .07, .01), 'steel', A_ @ g.T(0, -.07, q)) for q in (-1.3, 1.3)]; K.add(g.cyl(.075, 5 * W + .3, .01, 16, 'x'), 'alu', A_ @ g.T(0, -.16, 0))
         for q in (-3.2, 0, 3.2): K.add(g.cyl(.07, 2.6, .01, 14), 'steel', A_ @ g.R('x', 3) @ g.T(q, -1.45, 0))
         K.add(g.box(.5, .7, .25, .03), 'grey', A_ @ g.R('x', 3) @ g.T(3.2, -.7, .3))
 def shell(K, x, z, H, r0, sd):
@@ -1040,12 +1065,21 @@ def shell(K, x, z, H, r0, sd):
                 K.add(g.Mesh(np.r_[L_, R_], np.r_[np.c_[np.arange(22), np.arange(22) + 1, np.arange(22) + 23], np.c_[np.arange(22) + 1, np.arange(22) + 24, np.arange(22) + 23]], [nn] * 46, np.r_[np.c_[np.full(23, u + .06), .92 - .84 * (v + 1) / 2], np.c_[np.full(23, u + .19), .92 - .84 * (v + 1) / 2]]), 'winlit'); K.add(g.tube(np.r_[L_, R_[::-1]], .06, 7, closed=True), 'white'); K.add(g.tube([L_[7], R_[7]], .035, 6), 'white'); K.add(g.tube([L_[15], R_[15]], .035, 6), 'white')
         with K.at(g.T(0, 0, -r0 * .86) @ g.R('y', 180)): K.add(g.box(2.6, 2.9, 2.4, .25).move(0, 1.6, .4), 'white'); K.add(g.box(1.3, 2.1, .08, .02).move(0, 1.45, 1.62), 'winlit'); K.add(g.box(2.0, .08, .3, .02).move(0, 2.75, 1.7), 'led_w')
 def tunnel(K, x, z, L, r, sd):
-    """Film greenhouse on hoops, lit from inside (the crop glow is an emissive print on the film)."""
+    """Film greenhouse on hoops: translucent skin, beds of different crops in rows along the tunnel, grow lights above them."""
     y0 = np.median(_yard(x, z, 8.)) + .1; n = 13; a = np.linspace(0, np.pi, 40)
     with K.at(g.T(x, y0, z)):
         X, A_ = np.meshgrid(np.linspace(-L / 2, L / 2, 90), a, indexing='ij'); q = r - .05 * np.abs(np.sin(np.pi * (X + L / 2) / (L / n))); V = np.stack([X, .45 + q * np.sin(A_) * 1.05, q * np.cos(A_)], -1); K.add(g.orient(g.Mesh(V.reshape(-1, 3), g.grid_faces(90, 40), None, np.stack([(X / L + .5) * 2 + .37 * sd, 1 - np.sin(A_) * .96], -1).reshape(-1, 2))).smooth(60), 'film')
+        K.add(g.box(L - .3, .10, 2 * r - .2, .02).move(y=.42), 'soil'); xs = np.linspace(-L / 2 + 1.1, L / 2 - 1.1, int(L / .07)); w = np.linspace(-1, 1, 13); rg = np.random.default_rng(90 + sd)
+        for j in range(5):
+            cz = (j - 2) * 1.16; X, U = np.meshgrid(xs, w, indexing='ij'); q = np.c_[X.ravel(), U.ravel() * .5 + 9 * j, np.full(X.size, sd * 7.)]; bush = g.fbm(q, 2.6, 4, seed=31).reshape(X.shape); leaf = g.fbm(q, 8.5, 2, seed=32).reshape(X.shape); e = rg.integers(0, len(xs), 3); kind = np.searchsorted(np.sort(e), np.arange(len(xs)))
+            for c in range(4):          # beds of one crop each: lettuce low and pale, tall dark vines, herbs
+                m = np.flatnonzero(kind == c)
+                if len(m) < 12: continue
+                m = m[4:-4]; tall, wd, key = ((.55, .44, 'crop_c'), (1.35, .34, 'crop_b'), (.80, .42, 'crop_a'))[(c + j + 2 * sd) % 3]; H_ = tall * np.maximum(1 - np.abs(U[m]) ** 3, 0) * (1 + 1.0 * bush[m] + .8 * leaf[m]); V = np.stack([X[m] + .10 * leaf[m], .46 + H_, cz + U[m] * wd * (1 + .7 * bush[m]) + .10 * leaf[m]], -1); B = g.Mesh(V.reshape(-1, 3), _faces(len(m), 13)); K.add(g.Mesh(B.V, B.F if B.fn()[:, 1].sum() > 0 else B.F[:, ::-1]).smooth(180), key)
+        K.add(g.join([g.box(L - 1.6, .04, .06, .01, 1).move(0, 2.75, z_) for z_ in (-1.16, 1.16)]), 'grow_t')
+        for z_ in (-1.74, -.58, .58, 1.74): K.add(g.box(L - 1.2, .06, .34, .01, 1).move(0, .475, z_), 'ivory')          # lamp line above a pale walkway between the beds
         for i in range(n + 1): K.add(g.tube(np.c_[a * 0 - L / 2 + L * i / n, .45 + 1.05 * (r + .03) * np.sin(a), (r + .03) * np.cos(a)], .055 if i % 3 else .09, 8), 'white')
-        for t in (.35, .75, np.pi / 2, np.pi - .75, np.pi - .35): K.add(g.cyl(.035, L, 0, 8, 'x').move(0, .45 + 1.05 * (r + .05) * np.sin(t), (r + .05) * np.cos(t)), 'alu')
+        for t in (.35, .75, np.pi / 2, np.pi - .75, np.pi - .35): K.add(g.cyl(.030, L, 0, 8, 'x').move(0, .45 + 1.05 * (r + .05) * np.sin(t), (r + .05) * np.cos(t)), 'dark')
         for s_ in (-1, 1): K.add(g.box(L + .6, 1.3, .3, .06).move(0, .1, s_ * (r + .06)), 'regolith'); o = np.r_[np.c_[r * np.cos(a), .45 + 1.05 * r * np.sin(a)], [[-r, -.5], [r, -.5]]]; K.add(plate(o, .25, .03), 'ivory', g.T(s_ * (L / 2 + .1), 0, 0) @ g.R('y', 90)); K.add(g.box(.5, 2.3, 1.5, .08).move(s_ * (L / 2 + .3), 1.3, 0), 'grey'); K.add(g.box(.06, .1, .9, .02).move(s_ * (L / 2 + .58), 2.62, 0), 'led_w'); K.add(g.cyl(.55, .5, .05, 28, 'x').move(s_ * (L / 2 + .3), 3.1, 0), 'dark')
 def bigdish(K, x, z, r=5.2):
     y0 = _yard(x, z).min()
@@ -1086,7 +1120,7 @@ def relay(K):
         K.add(_paraboloid(2.6, .30, .05), 'white', g.T(0, h * .72, -1.2) @ g.R('y', 200)); K.add(_paraboloid(1.9, .30, .05), 'white', g.T(0, h * .5, -1.2) @ g.R('y', 150)); K.add(g.cyl(.12, 6, 0, 8).move(0, h + 3, 0), 'white'); K.add(g.box(5, 2.6, 3.2, .2).move(5.5, 1.6, 0), 'ivory'); K.add(g.box(1.2, .9, .1, .02).move(5.5, 1.9, -1.62), 'led_w'); K.add(g.sphere(.55, 14, 9).move(0, h + 6.2, 0), 'redlamp')
 def _outpost():
     K = Kit(); K.lod = 1; solar(K); relay(K); [shell(K, *q) for q in SHELLS]; [tunnel(K, *q, i) for i, q in enumerate(TUNNELS)]; bigdish(K, *BIGDISH); [lander(K, *q, i) for i, q in enumerate(LANDER)]; isru(K, *PLANT)
-    for p, q in washers(): d = g.norm(q - p); M_ = on(p - d * .10, d); K.add(g.box(.52, .30, .14, .03), 'dark', M_); K.add(g.box(.44, .22, .02, .006, 1).move(z=.075), 'led_s', M_); K.add(g.box(.30, .42, .06, .01).move(0, -.16, 0), 'grey', g.T(*p))
+    for p, q in washers(): d = g.norm(q - p); M_ = on(p - d * .10, d); K.add(g.box(.62, .40, .16, .035), 'grey', M_); K.add(ring(.60, .38, .05, .05, .10, .008).move(z=.10), 'yellow', M_); K.add(g.box(.52, .30, .02, .006, 1).move(z=.085), 'led_dim', M_); K.add([(g.box(.56, .014, .09, .004, 1).move(0, -.15 + .06 * i, -.12), 'dark') for i in range(6)], None, M_); y = np.degrees(np.arctan2(d[0], d[2])); K.add([(g.box(.04, .62, .10, .012, 1).move(s * .35, -.28, 0), 'dark') for s in (-1, 1)] + [(g.box(.95, .07, .60, .02).move(0, -.60, 0), 'ivory')], None, g.T(*(p - d * .10)) @ g.R('y', y))          # flood light on a yoke and a concrete foot, seen from behind by the wide camera
     B = bollards(); K.add(_inst(g.cyl(.05, .55, .01, 12).move(y=.25), [g.T(*p) for p in B]), 'dark'); K.add(_inst(g.cyl(.065, .10, .01, 12).move(y=.55), [g.T(*p) for p in B]), 'led_p'); K.add(_inst(g.cyl(.09, .03, .008, 12).move(y=.62), [g.T(*p) for p in B]), 'grey'); return K.out()
 @functools.lru_cache(1)
 def _outpost_mi():

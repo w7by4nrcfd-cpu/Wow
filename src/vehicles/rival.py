@@ -515,9 +515,10 @@ def mat(k, q=0, lod=0):
     if k in ('skin_f', 'skin_n', 'skin_w', 'skin_t', 'duct'):
         c, r, lu, lv = _model()[1]['skin_n' if k == 'duct' else k]
         if lod: import cv2; z = (c.shape[1] // 2, c.shape[0] // 2); c = cv2.resize(c, z, interpolation=cv2.INTER_AREA); r = cv2.resize(r, z, interpolation=cv2.INTER_AREA)
-        c = srgb(c.astype(np.float32) / 255); r = r.astype(np.float32) / 255
+        c = srgb(c.astype(np.float32) / 255); r = np.minimum(r.astype(np.float32) / 255 + .12 * (lod > 0), 1)       # lod 1: the micro relief is smaller than a pixel, so it becomes roughness instead of sparkle
         if k == 'duct': c = np.clip(c * .28 + np.array([.018, .019, .020]), 0, 1); r = np.clip(r + .10, 0, 1)
-        return Mat(uv=1., raw={'type': 'twosided', 'bsdf': {'type': 'bumpmap', 'arbitrary': _bm(_micro(), (lu / .22, lv / .22)), 'scale': 1., 'bsdf': {'type': 'principled', 'base_color': _bm(c, half=True), 'roughness': _bm(r, half=True), 'metallic': .87 if k != 'duct' else .3, 'specular': .5, 'clearcoat': .35, 'clearcoat_gloss': .93}}})
+        b = {'type': 'principled', 'base_color': _bm(c, half=True), 'roughness': _bm(r, half=True), 'metallic': .66 if k != 'duct' else .3, 'specular': .5, 'clearcoat': .35, 'clearcoat_gloss': .93}
+        return Mat(uv=1., raw={'type': 'twosided', 'bsdf': b if lod else {'type': 'bumpmap', 'arbitrary': _bm(_micro(), (lu / .22, lv / .22)), 'scale': 1., 'bsdf': b}})
     if k in ('petal', 'bell_out'):
         t = np.linspace(0, 1, 256)[None]; n = fbm(np.c_[np.tile(np.arange(256) / 40, 256), np.repeat(np.arange(256) / 12, 256)], 1., 4, seed=9).reshape(256, 256); c = heat(np.clip((.08 + .85 * t if k == 'petal' else .95 - .72 * t) + .16 * n, 0, 1)); c = c * (.86 + .3 * n[..., None]); return Mat(color=np.clip(c, 0, 1).astype(np.float32), rough=np.clip(.33 + .22 * n, .1, 1).astype(np.float32), metal=1., uv=1.)
     if k == 'bell_in':

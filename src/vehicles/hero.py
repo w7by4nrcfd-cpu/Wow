@@ -6,8 +6,8 @@
 Frame: ground y=0, faces +Z, rider's left = +X, bike rest pose; the ship keeps the same frame and is raised by lift(p) (0 .. .13 m).
 size bike  (p=0): length 2.23, width .74 (mirrors .92), height 1.40 windscreen / 1.44 box handle, wheelbase 1.46 m.
 size ship  (p=1): length 3.18 (nose z +1.68, nozzles z -1.50), span 2.90, height 1.69 on its legs / 1.38 gear up, hull width .84, belly clearance .32 m, legs' footprint 1.0 x 0.8 m.
-Order over p: .00-.10 belly plates slide out, legs plant | .06-.14 lift | .05-.18 covers and pods open | .10-.31 wheels retract, the front wheel lies flat under the lamp pod and its mudguard rolls into the nose, cowl goes forward | .18-.50 wings swing up and telescope |
-.28-.62 engines emerge, cowls close, petals set | .34-.52 rider tucks | .40-.68 nose | .50-.71 canopy sweeps over the rider | .58-.77 hull closes and locks | .74-.86 power lines. p >= .86 is fully locked."""
+Order over p: .00-.10 belly plates slide out, legs plant | .06-.14 lift | .05-.18 covers open, the panniers swing out as wing roots | .10-.31 wheels retract, the mudguard rolls under the flat front wheel, cowl goes forward | .22-.36 belly closes under the engine | .24-.37 side fairings lift on their rams | .18-.50 wings telescope |
+.28-.62 engines emerge, cowls close, petals set | .34-.52 rider tucks | .40-.68 nose | .44-.58 lower side armour drops over the motor | .50-.71 canopy sweeps over the rider | .58-.77 hull closes and locks | .74-.86 power lines. p >= .86 is fully locked."""
 import numpy as np, functools
 from ..core import geo as g
 from ..core import brandlogo as BL
@@ -21,7 +21,8 @@ A = np.array; YL = A([.80, .543, .012])          # brand yellow #FFD700 as paint
 def paint(rgb, alpha=.035, ior=1.53):
     """Automotive finish: clean pigment under a real varnish layer (dielectric coat over a diffuse base, energy conserving). alpha .03 = polished, .12 = satin."""
     m = Mat(raw={'type': 'twosided', 'bsdf': {'type': 'roughplastic', 'distribution': 'ggx', 'alpha': float(alpha), 'int_ior': float(ior), 'nonlinear': False, 'diffuse_reflectance': {'type': 'rgb', 'value': [float(x) for x in rgb]}}}); m.look = tuple(rgb); return m
-GRAPHITE = dict(color=(.082, .085, .093), metal=.85, rough=.35, coat=1., coat_gloss=.95)         # dark satin metallic: constant values, so a panel draws one continuous highlight
+HULL = A([.0232, .0212, .0194])         # charcoal satin of the ship, sRGB 42,40,38: a pigment, not a metal, so bright surroundings stay a thin sheen instead of white patches
+GRAPHITE = dict(color=tuple(HULL), rough=.36, spec=.38)
 # ---------------------------------------------------------------- materials
 reg('rubber_road')(lambda: Mat(color=(.020, .019, .018), rough=worn(.74, .2), uv=.2))
 reg('brake_steel')(lambda: Mat(color=(.5, .49, .47), metal=1., rough=.22 + .2 * micro('brushed'), uv=.12))
@@ -38,20 +39,26 @@ reg('head_core')(lambda: Mat(color=(.9, .9, .9), emit=(90., 87., 80.)))
 reg('liner')(lambda: Mat(color=(.026, .0262, .028), rough=.52))
 reg('hose')(lambda: Mat(color=(.018, .018, .018), rough=.55, bump=micro('grip') * .0005, uv=.05))
 @functools.lru_cache(None)
-def panel_tex(n=1024, seed=5):
-    """Aerospace skin detail, tile = .42 m: (height, roughness) with panel gaps, rivet rows, access hatches."""
-    import cv2; r = np.random.default_rng(seed); h = np.full((n, n), 1., np.float32); ro = np.zeros((n, n), np.float32); k = n // 6; xs = [0, k * 2, k * 4 + 40]; ys = [0, k * 2 + 30, k * 4]
-    for x in xs: cv2.line(h, (x, 0), (x, n), 0., 4)
-    for y in ys: cv2.line(h, (0, y), (n, y), 0., 4)
-    for cx, cy, w, q in ((k, k, 70, 44), (k * 3 + 30, k * 5, 90, 36), (k * 5 + 20, k * 3, 40, 60)): cv2.rectangle(h, (cx - w, cy - q), (cx + w, cy + q), .15, 3, cv2.LINE_AA); [cv2.circle(h, (cx + i * (w - 10), cy + j * (q - 10)), 5, .4, -1, cv2.LINE_AA) for i in (-1, 1) for j in (-1, 1)]
-    return cv2.GaussianBlur(h, (0, 0), 1.), ro
+def hull_tex(n=2048, seed=8):
+    """Skin of the charcoal hull, tile = 1 m: (colour sRGB, roughness, height). Offset panel joints 2.5 mm wide, flush fasteners along them, access hatches, slight wear and handling marks."""
+    import cv2; r = np.random.default_rng(seed); ln = np.zeros((n, n), np.float32); dot = ln.copy(); ys = [0, 330, 760, 1130, 1610, n]; one = lambda im, a, b, w: cv2.line(im, a, b, 1., w, cv2.LINE_AA)
+    for y0, y1 in zip(ys, ys[1:]):
+        xs = [int(r.uniform(80, 420))]
+        while xs[-1] < n - 420: xs.append(xs[-1] + int(r.uniform(330, 720)))
+        one(ln, (0, y0 % n), (n, y0 % n), 5); [cv2.circle(dot, (x, y0 + 16), 5, 1., -1, cv2.LINE_AA) for x in range(20, n, 92)]
+        for x in xs: one(ln, (x, y0), (x, y1), 5); [cv2.circle(dot, (x + 16, y), 5, 1., -1, cv2.LINE_AA) for y in range(y0 + 50, y1 - 20, 92)]
+        x = xs[len(xs) // 2] + 60; h = y1 - y0; q = (x, y0 + int(h * .30), x + 190, y0 + int(h * .72)); cv2.rectangle(ln, q[:2], q[2:], 1., 4, cv2.LINE_AA); [cv2.circle(dot, (a, b), 6, 1., -1, cv2.LINE_AA) for a in (q[0] + 16, q[2] - 16) for b in (q[1] + 16, q[3] - 16)]
+    ln, soft = cv2.GaussianBlur(ln, (0, 0), .8), cv2.GaussianBlur(ln, (0, 0), 5.); s, m = micro('smudge', n, 4), micro('smudge', n, 9); wear = np.clip(soft * 1.6 - ln * 2, 0, 1) * np.clip((m - .52) * 5, 0, 1)
+    c = HULL[None, None] * ((1 + .30 * (s - .5)) * (1 - .72 * ln) * (1 + .5 * dot))[..., None] + np.array([.060, .056, .050]) * (wear * .55)[..., None]; e = np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
+    return e.astype(np.float32), np.clip(.35 + .16 * (s - .5) + .10 * (m - .5) + .35 * ln, .2, .9).astype(np.float32), (1 - ln - .35 * dot).astype(np.float32)
+def hull_mat(): c, r, h = hull_tex(); return Mat(**{**GRAPHITE, 'color': c, 'rough': r}, bump=h * .0007, uv=1.)
 reg('hero_yellow')(lambda: paint(YL))
 @functools.lru_cache(None)
 def core_tex(n=512):
     """Radiator core, tile = 60 mm: flat tubes every 10 mm, folded fins between them (colour only, so that it stays bright at any distance)."""
     y, x = np.mgrid[0:n, 0:n] / n; tube = np.abs((y * 6) % 1 - .5) < .13; fin = .5 + .5 * np.cos(2 * np.pi * (x * 26 + .5 * np.abs((y * 6) % 1 - .5) * 2)); c = np.where(tube, .60, .10 + .34 * fin ** 2); return np.repeat(c[..., None], 3, 2).astype(np.float32) ** (1 / 2.2) * np.float32([1., 1., 1.02])
 reg('wing_yellow')(lambda: paint(YL, .05))
-reg('wing_skin')(lambda: Mat(**GRAPHITE, bump=panel_tex()[0] * .0011, uv=.42))
+reg('wing_skin')(hull_mat)
 S = SH.S
 # ---------------------------------------------------------------- shared body skins (side view (z,y)->x)
 SIDE = skin([(.80, .98, .10), (.80, .86, .125), (.74, .74, .10), (.62, 1.0, .165), (.62, .84, .205), (.60, .66, .17), (.45, 1.02, .19), (.45, .84, .25), (.42, .64, .235), (.40, .46, .17), (.22, 1.0, .165), (.22, .84, .235), (.20, .64, .25), (.20, .44, .215), (.18, .26, .15), (0, .9, .15), (0, .78, .20), (0, .6, .235), (0, .42, .215), (0, .24, .15), (-.25, .82, .125), (-.25, .7, .16), (-.25, .5, .18), (-.25, .3, .14), (-.6, .93, .115), (-.6, .82, .145), (-.6, .72, .13), (-1., 1.0, .07), (-1., .93, .095), (-1., .87, .08)])
@@ -77,6 +84,16 @@ def build():
     import os, pickle, hashlib; d = os.path.dirname(__file__); h = hashlib.md5(b''.join(open(f'{d}/{f}', 'rb').read() for f in ('hero.py', 'hero_ship.py', 'hero_wheels.py', 'panels.py'))).hexdigest()[:12]; c = f'/dev/shm/hs_cache/hero_{h}.pkl'; os.makedirs(os.path.dirname(c), exist_ok=True)
     if os.path.exists(c): return pickle.load(open(c, 'rb'))
     r = _build(); t = f'{c}.{os.getpid()}'; pickle.dump(r, open(t, 'wb'), 5); os.replace(t, c); return r
+def _straps():
+    """Two webbing belts over the lid with steel cam buckles, beside the logo plates (frame of the box centre)."""
+    a = np.linspace(0, np.pi / 2, 9); hz, hy, r = .1965, .2150, .034; L = np.r_[[[-hz, -.150], [-hz, -.02], [-hz, .10]], np.c_[-hz + r - r * np.cos(a), hy - r + r * np.sin(a)], np.c_[np.linspace(-.10, .10, 9), np.full(9, hy)], np.c_[hz - r + r * np.sin(a), hy - r + r * np.cos(a)], [[hz, .10], [hz, -.150]]]
+    d = np.gradient(L, axis=0); n = np.c_[-d[:, 1], d[:, 0]]; n /= np.linalg.norm(n, axis=1)[:, None]; n = n * np.sign((n * (L - [0, .05])).sum(1))[:, None]; belt = lambda w, h, o=0.: [np.c_[[-w, w, w, -w], *(np.stack([p + q * o, p + q * o, p + q * (o + h), p + q * (o + h)]).T[::-1])] for p, q in zip(L, n)]; X = (-.147, .147)
+    return [(g.join([g.loft(belt(.0170, .0032)).move(x) for x in X]).smooth(40), 'rubber'), (g.join([m for x in X for m in [g.loft(belt(.0011, .0008, .0030)).move(x + e) for e in (-.0128, .0128)] + [g.box(.050, .010, .034, .003).move(x, hy + .006, -.112), g.box(.040, .008, .010, .002).move(x, hy + .0135, -.124)]]).smooth(40), 'steel'), (g.join([g.box(.034, .011, .020, .003).move(x, hy + .010, -.101) for x in X]).smooth(), 'plastic_black')]
+def _cradle():
+    """Front frame, readable as soon as the fairings open: two down tubes from the steering head, a cross tube, and the cast nodes that carry the rams of fork and side fairing."""
+    dn = g.tube(g.catmull([[.040, .865, .500], [.090, .770, .478], [.114, .690, .484], [.118, .600, .514], [.126, .520, .540], [.142, .440, .538]], 60), .0160, 28); brace = g.tube([[-.116, .628, .507], [.116, .628, .507]], .0115, 20); gus = g.tube(g.catmull([[.116, .628, .505], [.136, .600, .440], [.150, .565, .330], [.152, .540, .200]], 40), .0115, 20)
+    node = g.join([g.box(.058, .100, .040, .010).move(.156, .452, .520), g.box(.050, .030, .055, .008).move(.186, .400, .505), g.cyl(.020, .052, .003, 32, 'x').move(.156, .455, .548), g.cyl(.019, .050, .003, 32, 'x').move(.152, .486, .545)] + [g.bolt(.0055, .0045).tf(g.T(x, y, .5405) @ g.R('x', 90)) for x in (.138, .174) for y in (.412, .430)]); w = g.join([g.torus(.0165, .0035, 28, 8, 'z').tf(g.T(*c) @ g.frame(d)) for c, d in (((.044, .858, .497), (.5, -.9, -.2)), ((.118, .600, .514), (.06, -1, .3)))])
+    return [(both(dn).smooth(), 'frame_alu'), (g.join([brace, both(gus)]).smooth(), 'frame_alu'), (both(g.join([node, w])).smooth(), 'cast_alu')]
 def _build():
     P = {}
     def add(n, *mm): P.setdefault(n, []).extend(mm)
@@ -87,9 +104,9 @@ def _build():
     lo = []; up = []; blk = []
     for x in (-.104, .104):
         lo.append(leg(.03, .46, .0215, x)); up += [leg(.36, .76, .0285, x), g.torus(.0285, .003, 48, 10, 'z').tf(g.T(*fr(.362, x)) @ g.frame(u)), g.cyl(.030, .02, .003, 48, 'z').tf(g.T(*fr(.765, x)) @ g.frame(u)), g.cyl(.012, .012, .002, 6, 'z').tf(g.T(*fr(.779, x)) @ g.frame(u))]
-        foot = g.join([g.cyl(.030, .085, .006, 40, 'z').tf(g.T(*fr(.045, x)) @ g.frame(u)), g.box(.034, .062, .056, .010).tf(g.T(*(ax + A([x, 0, 0]))) @ g.frame(u)), g.box(.016, .05, .10, .006).tf(g.T(*(ax + A([x * .9, .055, -.065]))) @ g.frame(u))]); blk.append(foot)
-        cb, pads = W.caliper(); C = g.T(np.sign(x) * .064, *(ax[1:] + .130 * A([np.sin(np.radians(28)), -np.cos(np.radians(28))]))) @ g.R('x', -62); add('fork_lo', (cb.tf(C), 'fork_gold'), (pads.tf(C), 'gunmetal'))
-        add('fork_lo', (g.tube(g.catmull([ax + A([x * .75, .07, -.14]), ax + A([x * 1.18, .20, -.13]), fr(.40, x * 1.25, -.02), fr(.62, x * 1.1, -.04)], 50), .0038, 10), 'hose'))
+        foot = g.join([g.cyl(.030, .085, .006, 40, 'z').tf(g.T(*fr(.045, x)) @ g.frame(u)), g.box(.034, .062, .056, .010).tf(g.T(*(ax + A([x, 0, 0]))) @ g.frame(u)), g.box(.016, .05, .11, .006).tf(g.T(*(ax + A([x * .9, .035, -.065]))) @ g.frame(u))]); blk.append(foot)
+        cb, pads = W.caliper(); C = g.T(np.sign(x) * .064, *(ax[1:] + .128 * A([np.sin(np.radians(10)), -np.cos(np.radians(10))]))) @ g.R('x', -80) @ g.S(1.18); add('fork_lo', (cb.tf(C), 'caliper'), (pads.tf(C), 'gunmetal'), (g.join([g.cyl(.0085, .010, .001, 6, 'x').move(np.sign(x) * .104, .372, .642), g.box(.014, .020, .012, .003).move(np.sign(x) * .098, .368, .646)]).smooth(), 'steel'))
+        add('fork_lo', (g.tube(g.catmull([ax + A([x, .067, -.118]), ax + A([x * 1.10, .13, -.135]), ax + A([x * 1.28, .23, -.135]), fr(.44, x * 1.30, -.02), fr(.62, x * 1.1, -.04)], 60), .0050, 12), 'hose'))
     add('fork_lo', (g.join(lo).smooth(), 'chrome'), (g.join(blk).smooth(), 'cast_alu')); add('fork_up', (g.join(up).smooth(), 'fork_gold'))
     for s, t, w in ((.56, .034, .275), (.735, .026, .27)):
         q = A([[-w / 2, -.03], [-w * .3, -.045], [0, -.062], [w * .3, -.045], [w / 2, -.03], [w / 2, .036], [w * .25, .03], [0, .024], [-w * .25, .03], [-w / 2, .036]]); add('fork_up', (g.extrude(q, t, .005).tf(g.T(*fr(s, 0, .0)) @ g.frame(u, (0, 0, 1)) @ g.R('z', 180)).smooth(), 'cast_alu'))
@@ -114,7 +131,7 @@ def _build():
     add('dash', (g.join([g.box(.05, .035, .04, .006).move(x, 1.048, .458) for x in (-.05, .05)]).smooth(), 'cast_alu'))
     Dm = g.T(0, 1.108, .515) @ g.R('x', 38); add('dash', (g.box(.205, .122, .018, .008).tf(Dm).smooth(), 'plastic_black'), (g.Mesh([[-.093, -.052, -.0095], [.093, -.052, -.0095], [.093, .052, -.0095], [-.093, .052, -.0095]], [[0, 2, 1], [0, 3, 2]], np.tile([0, 0, -1.], (4, 1)), [[1, 0], [0, 0], [0, 1], [1, 1]]).tf(Dm), 'dash_screen'), (g.join([g.tube([[x, 1.05, .47], [x, 1.10, .515]], .007, 14) for x in (-.05, .05)]).smooth(), 'gunmetal'))
     # ---- frame, engine, cooling, exhaust
-    sp = g.catmull([[.045, .915, .47], [.125, .85, .33], [.168, .74, .12], [.165, .58, -.08], [.125, .42, -.20], [.11, .33, -.215]], 60); prof = g.rrect(.034, .092, .012, 5)[:, ::1]; spar = g.tube(sp, np.ones(60), profile=prof[:, [1, 0]], up=(1, 0, 0)); add('frame', (both(spar).smooth(), 'cast_alu'), (g.cyl(.036, .13, .006, 48, 'z').tf(g.T(*fr(.65, 0, -.03)) @ g.frame(u)).smooth(), 'cast_alu'))
+    sp = g.catmull([[.045, .915, .47], [.125, .85, .33], [.168, .74, .12], [.165, .58, -.08], [.125, .42, -.20], [.11, .33, -.215]], 60); prof = g.rrect(.034, .092, .012, 5)[:, ::1]; spar = g.tube(sp, np.ones(60), profile=prof[:, [1, 0]], up=(1, 0, 0)); add('frame', (both(spar).smooth(), 'frame_alu'), *_cradle()); add('fork_up', (both(g.join([g.cyl(.036, .034, .004, 48, 'z').tf(g.T(*fr(.392, .104)) @ g.frame(u)), g.box(.030, .034, .030, .005).tf(g.T(*fr(.39, .112, .045)) @ g.frame(u))])).smooth(), 'cast_alu')); add('frame', (g.cyl(.036, .13, .006, 48, 'z').tf(g.T(*fr(.65, 0, -.03)) @ g.frame(u)).smooth(), 'cast_alu'))
     sub = [g.tube(g.catmull(q, 40), .0115, 18) for q in ([[.13, .70, -.12], [.115, .80, -.40], [.095, .885, -.78], [.08, .935, -1.0]], [[.135, .56, -.14], [.12, .70, -.40], [.10, .84, -.66]])]; add('frame', (both(g.join(sub)).smooth(), 'satin_black'), (g.join([g.tube([[-.1, y, z], [.1, y, z]], .009, 14) for y, z in ((.86, -.62), (.93, -.98), (.76, -.30))]).smooth(), 'satin_black'))
     cc = g.loft([np.c_[g.rrect(w, h, .045, 6) + [0, y], np.full(24, z)] for z, w, h, y in ((-.19, .20, .15, .42), (-.17, .27, .20, .42), (-.02, .31, .24, .42), (.12, .32, .25, .41), (.24, .29, .22, .40), (.27, .24, .17, .40))]); cov = []
     for s in (-1, 1):
@@ -123,7 +140,7 @@ def _build():
     add('engine', (cc.smooth(40), 'cast_alu'), (g.join(cov).smooth(), 'gunmetal'), (g.join(cyls).tf(J).smooth(), 'satin_black'), (g.join(head).tf(J).smooth(), 'cast_alu')); ex = []
     for x in (-.095, -.032, .032, .095): ex.append(g.tube(g.catmull([[x, .655, .285], [x * 1.02, .64, .345], [x, .54, .385], [x * .95, .36, .36], [x * .75, .235, .25], [x * .5, .205, .06]], 80), .0185, 28))
     ex += [g.tube(g.catmull([[0, .205, .08], [.02, .20, -.06], [.085, .23, -.20], [.125, .38, -.30], [.13, .60, -.40], [.12, .76, -.50], [.12, .80, -.58]], 110), .027, 32), g.tube(g.catmull([[.02, .20, -.06], [-.085, .23, -.20], [-.125, .38, -.30], [-.13, .60, -.40], [-.12, .76, -.50], [-.12, .80, -.58]], 100), .027, 32)]; add('exhaust', (g.join(ex).smooth(), 'titanium_heat'), (g.join([g.torus(.0215, .004, 40, 10, 'z').move(x, .655, .29) for x in (-.095, -.032, .032, .095)] + [g.torus(.030, .0035, 48, 10, 'y').move(s * .127, .50, -.355) for s in (-1, 1)]).smooth(), 'steel'))
-    Rm = g.T(0, .60, .475) @ g.R('x', -14); add('radiator', (g.box(.27, .30, .022, .002).tf(Rm).smooth(), 'radiator'), (g.join([g.box(.022, .31, .034, .006).move(x=s * .145) for s in (-1, 1)] + [g.box(.30, .014, .034, .004).move(y=s * .156) for s in (-1, 1)]).tf(Rm).smooth(), 'satin_black'), (both(g.tube(g.catmull([[.145, .70, .46], [.17, .69, .38], [.15, .62, .28], [.10, .60, .24]], 40), .015, 24)).smooth(), 'hose'))
+    Rm = g.T(0, .60, .475) @ g.R('x', -14); add('radiator', (g.box(.27, .30, .022, .002).tf(Rm).smooth(), 'radiator'), (g.join([g.box(.022, .31, .034, .006).move(x=s * .145) for s in (-1, 1)] + [g.box(.30, .014, .034, .004).move(y=s * .156) for s in (-1, 1)]).tf(Rm).smooth(), 'satin_black'), (both(g.tube(g.catmull([[.128, .735, .470], [.150, .700, .502], [.158, .640, .530], [.158, .580, .552], [.150, .530, .560], [.120, .505, .535]], 60), .0105, 20)).smooth(), 'hose'), (both(g.join([g.torus(.0112, .0022, 24, 8, 'z').tf(g.T(*c) @ g.frame(d)) for c, d in (((.142, .714, .492), (.5, -.8, .7)), ((.140, .520, .554), (-.6, -.5, -.4)))])).smooth(), 'steel'), (both(g.tube(g.catmull([[.145, .70, .46], [.17, .69, .38], [.15, .62, .28], [.10, .60, .24]], 40), .015, 24)).smooth(), 'hose'))
     # ---- swingarm, rear wheel, shock, chain
     rx = A([0, .325, -.70]); pv = A([0, .42, -.215]); q = g.rrect(1, 1, .28, 6)
     for s in (-1, 1): pt = g.catmull([[s * .105, .42, -.215], [s * .128, .425, -.34], [s * .132, .39, -.52], [s * .126, .332, -.70], [s * .124, .318, -.76]], 40); tk = np.linspace(0, 1, 40); add('swing', (g.loft([np.c_[c[0] + q[:, 0] * .034, c[1] + q[:, 1] * h, np.full(24, c[2])] for c, h in zip(pt, .095 - .035 * tk + .03 * np.sin(np.pi * tk) * (tk < .7))]).smooth(40), 'cast_alu'), (g.box(.012, .036, .065, .004).move(s * .147, .325, -.71).smooth(), 'gunmetal'))
@@ -139,7 +156,7 @@ def _build():
     for s, nme in ((1, 'L'), (-1, 'R')):
         add('shard' + nme, *folded(shard, field(SIDE, 'zy', s, cr), 'hero_yellow', holes=[vent], h=.012, away=_up('zy', s), lip=.010, pitch=.10), (panel([(z, y) for z, y in vent], lambda P: SIDE(P) - .022, sign=s, thick=.004, r=.004), 'carbon'), (g.join([panel([(.415 - .05 * k, .705 + .012 * k), (.395 - .05 * k, .708 + .012 * k), (.335 - .05 * k, .585 + .02 * k), (.355 - .05 * k, .58 + .02 * k)], lambda P: SIDE(P) - .008, sign=s, thick=.004, r=.003, h=.008) for k in range(4)]).smooth(), 'satin_black'), (screws([(.72, .81), (.50, .985), (.24, .935), (.03, .80), (.33, .50)], lambda P: SIDE(P) + cr(P), sign=s), 'steel'))
         add('shard' + nme, (panel([(.755, .845), (.50, .815), (.30, .80), (.30, .792), (.50, .803), (.752, .83)], lambda P: SIDE(P) + cr(P) + .0025, sign=s, thick=.003, r=.0015, h=.006), 'power_line'))
-        tail = [(-.16, .80), (-.40, .875), (-.70, .945), (-1.12, 1.035), (-1.15, .995), (-1.02, .935), (-.70, .84), (-.46, .77), (-.28, .735)]; add('tail' + nme, *folded(tail, field(SIDE, 'zy', s, crease_line((-.2, .79), (-1.1, 1.0), .006, .03)), 'hero_yellow', h=.012, away=_up('zy', s), lip=.008, pitch=.09), (screws([(-.30, .79), (-.72, .90)], SIDE, sign=s), 'steel'), (panel([(-1.02, .955), (-1.13, .995), (-1.14, 1.012), (-1.02, .985), (-.86, .945), (-.86, .925)], lambda P: SIDE(P) + .003, sign=s, thick=.004, r=.004, h=.006), 'led_red'))
+        tail = [(-.16, .80), (-.40, .875), (-.70, .945), (-1.12, 1.035), (-1.15, .995), (-1.02, .935), (-.70, .84), (-.46, .77), (-.28, .735)]; add('tail' + nme, *folded(tail, field(SIDE, 'zy', s, crease_line((-.2, .79), (-1.1, 1.0), .006, .03)), 'hero_yellow', h=.012, away=_up('zy', s), lip=.022, thick=.007, pitch=.09), (screws([(-.30, .79), (-.72, .90)], SIDE, sign=s), 'steel'), (panel([(-1.010, .945), (-1.128, .987), (-1.136, 1.020), (-1.015, .995), (-.85, .953), (-.85, .919)], lambda P: SIDE(P) + .0016, sign=s, thick=.004, r=.006, h=.008), 'satin_black'), (panel([(-1.02, .960), (-1.118, .996), (-1.122, 1.008), (-1.02, .980), (-.865, .941), (-.865, .930)], lambda P: SIDE(P) + .0034, sign=s, thick=.004, r=.003, h=.006), 'tail_led'))
         # thruster: twin under-tail silencer becomes the engine
         E = lambda m: m.tf(g.T(s * .122, .803, 0)); add('can' + nme, (E(g.lathe([(0, -.55), (.030, -.55), (.040, -.56), (.066, -.60), (.071, -.63), (.071, -.98), (.068, -1.0), (.058, -1.0), (.058, -.97), (0, -.97)][::-1], 72, 'z')).smooth(), 'titanium'), (E(g.join([g.torus(.0715, .0028, 72, 8, 'z').move(z=z) for z in (-.65, -.66, -.955, -.965)] + [g.box(.010, .012, .20, .003).move(y=-.073, z=-.80)])).smooth(), 'gunmetal'), (E(g.join([g.box(.004, .05, .16, .002).move(x=s * .0705, z=-.80)])).smooth(), 'carbon'))
         add('sleeve' + nme, (E(g.lathe([(.045, -.70), (.0565, -.70), (.0565, -.985), (.052, -.99), (.045, -.985)], 72, 'z', closed=True)).smooth(), 'wing_dark'), (E(g.join([g.torus(.0568, .0016, 60, 8, 'z').move(z=z) for z in np.linspace(-.93, -.75, 7)])).smooth(), 'steel'), (E(g.lathe([(0, -.90), (.018, -.94), (.026, -.90), (.012, -.80), (0, -.79)][::-1], 48, 'z')).smooth(), 'steel'), (E(g.cyl(.043, .004, .001, 48, 'z').move(z=-.86)).smooth(), 'engine_glow'))
@@ -164,16 +181,19 @@ def _build():
     guard = [g.join([g.extrude(o, .010, .003).move(.206, 0, z) for z, o in ((.511, [(-.050, .262), (.030, .268), (.050, .290), (.050, .505), (.036, .522), (-.030, .535), (-.050, .515)]), (.014, [(-.050, .262), (.036, .262), (.050, .280), (.050, .480), (.030, .500), (-.050, .500)]))] + [g.tube([[.150, .275, .015], [.150, .275, .51]], .008, 16), g.tube([[.150, .505, .015], [.150, .505, .51]], .008, 16)] + [g.bolt(.006, .004).tf(g.T(x, y, .5165) @ g.R('x', 90)) for x, y in ((.180, .28), (.240, .28), (.180, .50), (.240, .49))])]; add('frame', (both(guard[0]).smooth(), 'satin_black'))      # engine guard: end plates that enclose the stacked hull panels
     # rear rack + delivery box (the thermal bag docks here)
     add('rack', (g.join([g.box(.30, .014, .30, .005).move(0, .982, -.84)] + [g.tube(g.catmull([[s * .09, .92, z], [s * .11, .95, z], [s * .13, .978, z]], 14), .009, 14) for s in (-1, 1) for z in (-.72, -.95)]).smooth(), 'satin_black'))
+    lr_ = g.rrect(.250, .064, .016, 6); add('rack', (g.join([g.extrude(lr_, .052, .003, 3, holes=[g.rrect(.226, .040, .009, 6)]).move(0, .944, -1.098), g.box(.242, .056, .006, .002).move(0, .944, -1.080), g.box(.200, .030, .16, .010).move(0, .950, -1.00)]).smooth(), 'plastic_black'), (g.extrude(g.rrect(.224, .038, .008, 6), .008, .002, 3).move(0, .944, -1.098).smooth(), 'tail_lens'), (g.join([g.box(.200, .0042, .004, .0012, 2).move(0, .944 + y, -1.1032) for y in (-.0095, .0095)]).smooth(), 'tail_led'), (g.join([g.extrude(g.rrect(.030, .016, .004, 4), .008, .0012, 2).move(x, .901, -1.094) for x in (-.09, .09)]).smooth(), 'led_amber'))      # tail lamp: housing with depth, red lens set back inside, two light bars
     bx = g.box(.44, .40, .38, .045, 5); lid = g.box(.452, .085, .392, .036, 5).move(y=.172); parts = [(bx.smooth(), 'box_shell'), (g.join([g.box(.446, .010, .386, .003).move(y=.127), g.box(.446, .012, .386, .003).move(y=-.165)]).smooth(), 'rubber'), (lid.smooth(), 'box_shell')]
     parts += [(g.join([g.box(.028, .39, .012, .004).move(x=s * .215, z=t * .188) for s in (-1, 1) for t in (-1, 1)] + [g.box(.09, .03, .020, .006).move(y=.115, z=-.196), g.box(.05, .022, .016, .005).move(y=.10, z=-.204)]).smooth(), 'plastic_black'), (g.join([g.box(.36, .010, .003, .001).move(y=-.10, z=-.1905), *[g.box(.003, .010, .30, .001).move(x=s * .2205, y=-.10) for s in (-1, 1)]]).smooth(), 'reflective'), (g.join([g.tube(g.catmull([[-.06, .213, 0], [-.05, .235, 0], [.05, .235, 0], [.06, .213, 0]], 24), .008, 14)]).smooth(), 'plastic_black')]
     for s in (-1, 1): parts.append((g.Mesh([[s * .2212, -.075, -.13], [s * .2212, -.075, .13], [s * .2212, .095, .13], [s * .2212, .095, -.13]], [[0, 1, 2], [0, 2, 3]] if s < 0 else [[0, 2, 1], [0, 3, 2]], np.tile([s, 0, 0.], (4, 1)), [[0, 0], [1, 0], [1, 1], [0, 1]] if s < 0 else [[1, 0], [0, 0], [0, 1], [1, 1]]), 'box_shell'))
     parts.append((g.Mesh([[-.13, -.075, -.1912], [.13, -.075, -.1912], [.13, .095, -.1912], [-.13, .095, -.1912]], [[0, 2, 1], [0, 3, 2]], np.tile([0, 0, -1.], (4, 1)), [[1, 0], [0, 0], [0, 1], [1, 1]]), 'box_shell')); q = g.rrect(.264, .174, .010, 6); ring = lambda r, d=0.: g.tube(np.c_[q[:, 0], q[:, 1] + .010, np.full(len(q), d)], r, 10, closed=True).smooth()      # pressed edge around the logo panels
     for r, k, d in ((.0019, 'box_shell', .0002), (.0008, 'satin_black', .0014)): parts.append((g.join([ring(r, d).rot('y', 90).move(.2212), ring(r, d).rot('y', -90).move(-.2212), ring(r, d).rot('y', 180).move(z=-.1912)]), k))
+    parts += _straps()
     if BL.available():      # the framed mark on both sides, the back and the lid (there it reads from behind and above)
         b = brand_plate(.24); parts.append((g.join([b.rot('y', 90).move(.2216, .010, 0), b.rot('y', -90).move(-.2216, .010, 0), b.rot('y', 180).move(0, .010, -.1916), brand_plate(.200).tf(np.array([[-1., 0, 0, 0], [0, 0, 1, .2152], [0, 1, 0, -.090], [0, 0, 0, 1]]))]), 'logo'))
     add('box', *[(m.move(0, 1.192, -.84), k) for m, k in parts])
     # pegs
-    add('pegs', (g.join([g.cyl(.011, .085, .002, 20, 'x').move(s * .215, .325, -.12) for s in (-1, 1)] + [g.torus(.0112, .0014, 20, 6, 'x').move(s * (.185 + .009 * i), .325, -.12) for s in (-1, 1) for i in range(8)]).smooth(), 'steel'), (both(g.extrude([(-.03, 0), (.02, .02), (.05, .13), (.03, .15), (.0, .05), (-.04, .03)], .010, .003).tf(g.R('y', -90)).move(.168, .315, -.13)).smooth(), 'cast_alu'))
+    for s, sd in ((1, 'L'), (-1, 'R')): add('peg' + sd, (g.join([g.cyl(.013, .100, .002, 24, 'x').move(s * .215, .325, -.12), g.cyl(.017, .006, .002, 24, 'x').move(s * .263, .325, -.12), g.cyl(.0095, .150, .001, 20, 'x').move(s * .125, .325, -.12)] + [g.torus(.0134, .0018, 24, 6, 'x').move(s * (.176 + .009 * i), .325, -.12) for i in range(9)]).smooth(), 'steel'))
+    add('pegs', (both(g.extrude([(-.03, 0), (.02, .02), (.05, .13), (.03, .15), (.0, .05), (-.04, .03)], .010, .003).tf(g.R('y', -90)).move(.168, .315, -.13)).smooth(), 'cast_alu'))
     ST = SH.build(add); SH.stencil(P, add); o = {}
     for k, v in P.items():
         o[k] = []
@@ -185,12 +205,13 @@ def print_mat(tex, alpha=.11, ior=1.53):
     m = Mat(raw={'type': 'twosided', 'bsdf': {'type': 'roughplastic', 'distribution': 'ggx', 'alpha': float(alpha), 'int_ior': float(ior), 'nonlinear': False, 'diffuse_reflectance': {'type': 'bitmap', 'bitmap': M.mi.Bitmap(M.srgb(np.clip(tex, 0, 1)[::-1]).astype(np.float32) * .92), 'raw': True, 'wrap_mode': 'clamp'}}}); m.look = tuple(YL); return m
 _srgb = lambda c: np.where(np.asarray(c) <= .0031308, np.asarray(c) * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
 reg('logo')(lambda: print_mat(BL.raster('badge', 1024, bg=BL.rgb(BL.COL['brown']))[..., :3], .11) if BL.available() else paint(YL * .94, .11))      # brand plates of the delivery box
-reg('badge')(lambda: print_mat(BL.panel(BL.aspect(), 1024, _srgb(GRAPHITE['color']), 1.), .07) if BL.available() else Mat(**GRAPHITE))      # framed mark on the flanks of the ship
+reg('badge')(lambda: print_mat(BL.panel(BL.aspect(), 1024, _srgb(GRAPHITE['color']), 1.), .16) if BL.available() else Mat(**GRAPHITE))      # framed mark on the flanks of the ship
 reg('gloss_black')(lambda: paint((.0085, .0085, .0095), .035))      # gloss black of the lamp mask and wing bands
 # ship materials
-reg('canopy_glass')(lambda: Mat(raw={'type': 'thindielectric', 'int_ior': 1.42, 'specular_transmittance': {'type': 'rgb', 'value': [.95, .95, .95]}}))       # each pane has two faces: about 86 % clear, 9 % reflective; needs render(volpath=True) so that key light reaches the cockpit
-reg('canopy_frame')(lambda: Mat(color=(.020, .020, .021), rough=.32, coat=.6)); reg('steel_dark')(lambda: Mat(color=(.095, .098, .106), metal=.9, rough=.38)); reg('erosion')(lambda: Mat(color=(.44, .44, .45), metal=1., rough=worn(.34, .22), uv=.2))
-reg('hull_dark')(lambda: Mat(**GRAPHITE))
+reg('canopy_glass')(lambda: Mat(raw={'type': 'thindielectric', 'int_ior': 1.50, 'specular_transmittance': {'type': 'rgb', 'value': [.94, .94, .94]}}))       # neutral smoke: a pane mirrors about 8 % of the sky (more at the rim) and lets 87 % through; needs render(volpath=True) so that key light reaches the cockpit
+reg('canopy_frame')(lambda: Mat(color=(.026, .025, .024), rough=.40, spec=.45)); reg('steel_dark')(lambda: Mat(color=(.095, .098, .106), metal=.9, rough=.38)); reg('erosion')(lambda: Mat(color=(.44, .44, .45), metal=1., rough=worn(.34, .22), uv=.2))
+reg('hull_dark')(hull_mat); reg('motor_alu')(lambda: Mat(color=(.27, .27, .28), metal=1., rough=.40)); reg('nose_under')(lambda: paint(YL * [.95, 1.09, 1.3], .16)); reg('caliper')(lambda: paint(YL, .08)); reg('tail_lens')(lambda: Mat(color=(.32, .008, .006), rough=.12, coat=1., emit=(1.5, .03, .02))); reg('tail_led')(lambda: Mat(color=(.5, .01, .01), emit=(11., .16, .08)))
+reg('edge_metal')(lambda: Mat(color=(.20, .185, .165), metal=1., rough=.34)); reg('ram_body')(lambda: Mat(color=(.10, .10, .105), metal=.75, rough=.32)); reg('ram_rod')(lambda: Mat(color=(.80, .80, .81), metal=1., rough=.16)); reg('frame_alu')(lambda: Mat(color=(.52, .52, .53), metal=1., rough=.33))
 reg('nacelle')(lambda: Mat(color=(.27, .265, .26), metal=1., rough=np.clip(.27 + .10 * (micro('brushed').T - .5), .05, 1), uv=.3))
 reg('heat')(lambda: Mat(color=heat_tex(), metal=1., rough=worn(.30, .22), uv=1.)); reg('heat_dark')(lambda: Mat(color=(.16, .13, .115), metal=1., rough=worn(.42, .2), uv=.1))
 def _marking(ink, panel):
@@ -205,28 +226,33 @@ def heat_tex(n=512):
     v = np.linspace(0, 1, n); k = (0, .30, .46, .58, .70, .84, 1.); c = np.array([(.40, .385, .37), (.42, .385, .33), (.50, .36, .17), (.36, .18, .13), (.20, .115, .20), (.13, .17, .32), (.10, .10, .11)]); j = .06 * (micro('smudge', n, 4) - .5) + .03 * (micro('brushed', n, 2).T - .5); x = np.clip(v[:, None] + j, 0, 1); return np.stack([np.interp(x, k, c[:, i]) for i in range(3)], -1).astype(np.float32) ** (1 / 2.2)
 _dyn = {}
 def glow(name, rgb, base=(.12, .10, .03)):
-    k = (name, tuple(np.round(rgb, 3)))
-    if k not in _dyn: _dyn[k] = Mat(color=base, rough=.35, coat=.6, emit=tuple(max(float(x), 1e-3) for x in rgb))        # never switched off: the list of lights must stay the same for every frame
-    return _dyn[k]
+    k = (name, tuple(base)); v = tuple(np.round(rgb, 3)); o = _dyn.get(k)      # one surface per lamp, shared by every brightness: a new one per frame would renumber the materials and compile a new kernel
+    if o is None or o[0] != v:
+        m = Mat(color=base, rough=.35, coat=.6, emit=tuple(max(float(x), 1e-3) for x in rgb))        # never switched off: the list of lights must stay the same for every frame
+        if o is not None: m._b = o[1].bsdf()
+        _dyn[k] = o = (v, m)
+    return o[1]
 # ---------------------------------------------------------------- rig
 STEER = A([0, .84, .485]); RP = A([0, .42, -.215]); UF = g.norm(A([0, .9063, -.4226])); FAX = A([0, .305, .76]); RAX = A([0, .325, -.70])
+def peg(p): return .055 * S(p, .16, .28) - .040 * S(p, .44, .52)          # the foot pegs slide out on their tubes and carry the boots clear of the opening engine, then back in
 def lift(p): return .10 * S(p, .06, .14) + .03 * S(p, .30, .46)          # legs jack the bike up before the wheels leave the ground
 def grips(p): x = S(p, .36, .48); return [A([s * (.36 - .11 * x), 1.031, .4175]) for s in (1, -1)]
 def transforms(p, steer=0., spin_f=0., spin_r=0., susp=0., petal=0., strut=0., gear=0., flap=(0., 0.)):
     """{part: 4x4} in the hull frame (bike rest frame); `lift`, take-off motion and lean are applied by the caller to the whole craft."""
     T, R = g.T, g.R; cw = SH.path(p, A([0, .90, .72]), np.eye(4), (.13, .27, MASK)); out = SH.motion(p, build()[1], cw, MASK, lift(p), gear, strut, flap, petal); about = SH.about; FL = SH.FL
     def lr(n, M_): out[n + 'L'] = M_; out[n + 'R'] = FL @ M_ @ FL
-    # front end: the fork swings up into the nose while it telescopes in, the wheel turns flat, the mudguard flies ahead and becomes the beak
-    st = about(STEER, R(UF, np.degrees(steer))); fx = S(p, .16, .31); tl = S(p, .14, .25); F = about(STEER, R('x', -57 * fx)) @ st; tele = T(*(UF * (.255 * tl + susp))); wf = about(FAX, R(UF, 90 * S(p, .20, .32)))
-    out.update(fork_up=F, fork_lo=F @ tele, wheel_f=F @ tele @ wf @ about(FAX, R('x', np.degrees(spin_f)))); out['fender_f'] = F @ tele @ about(FAX, R('x', -64 * S(p, .10, .21)))       # the mudguard rolls back around the tyre and folds into the nose with the wheel
+    # front end: the fork swings up into the nose while it telescopes in, the wheel turns flat, the mudguard rolls under it
+    st = about(STEER, R(UF, np.degrees(steer))); fx = .60 * S(p, .16, .31) + .40 * S(p, .40, .47); tl = S(p, .14, .25); F = about(STEER, R('x', -57 * fx)) @ st; tele = T(*(UF * (.255 * tl + susp))); wf = about(FAX, R(UF, 90 * S(p, .20, .32)))
+    out.update(fork_up=F, fork_lo=F @ tele, wheel_f=F @ tele @ wf @ about(FAX, R('x', np.degrees(spin_f)))); out['fender_f'] = F @ tele @ about(FAX, R('x', -64 * S(p, .10, .21) - 84 * S(p, .20, .33))) @ T(0, -.125 * S(p, .26, .36), 0)       # the mudguard rolls back around the tyre until it cradles the flat wheel from below; the frame stays in view
     bz = .11 * S(p, .36, .48); mf, ml = S(p, .28, .35), S(p, .255, .30)
     for s, n in ((1, 'L'), (-1, 'R')): out['bar' + n] = out['cables' + n] = q = st @ T(-s * bz, 0, 0); out['mirror' + n] = q @ about([s * .225, 1.10, .49], R('x', 64 * ml) @ R('y', s * -94 * mf) @ R('z', s * -10 * mf))
     out['dash'] = st; out['exhaust'] = T(0, .026 * S(p, .40, .52), 0)       # the collector tucks in behind the belly plates
     # rear end
     sw = about(RP, R('x', 15 * S(p, .16, .30) - np.degrees(susp) * .6)); d = g.norm(RAX - RP); out['swing'] = out['chain'] = sw; out['wheel_r'] = sw @ about(RAX, R(d, 90 * S(p, .34, .46))) @ about(RAX, R('x', np.degrees(spin_r))); out['shock'] = about([0, .665, -.205], R('x', 6 * S(p, .16, .30)))
     out['cowl'] = cw
-    lr('shard', SH.path(p, A([.20, .80, .40]), np.eye(4), (.05, .16, T(.085, .015, .03) @ about([.17, .98, .4], R('z', 7))), (.26, .39, T(*(A(SH.SHARD) + [.080, 0, 0]))), (.60, .72, T(*SH.SHARD)))); lr('tail', SH.path(p, A([.13, .88, -.65]), np.eye(4), (.22, .35, T(.365, .02, -.07)), (.64, .74, TAIL)))
+    lr('shard', SH.path(p, A([.20, .80, .40]), np.eye(4), (.05, .16, T(.060, .010, .02) @ about([.17, .98, .4], R('z', 5))), (.24, .37, T(*(A(SH.SHARD) + [.030, .035, .060])) @ about([.17, .99, .4], R('z', 21))), (.60, .72, T(*SH.SHARD)))); lr('tail', SH.path(p, A([.13, .88, -.65]), np.eye(4), (.23, .37, T(.068, .013, 0) @ TAIL), (.64, .74, TAIL)))
     for sd in 'LR': out['sill' + sd] = out['shard' + sd] @ T(*(A(SH.SHARD) * ([-1, 1, 1] if sd == 'R' else 1) * -1)) @ T(0, -.050 * (1 - S(p, .76, .86)), .085 * (1 - S(p, .76, .86)))
+    po = peg(p); out['pegL'], out['pegR'] = T(po, 0, 0), T(-po, 0, 0)
     C = out.pop('core'); e = S(p, .28, .44); lr('can', K := T(*(CORE * e))); sl = T(0, 0, -.035 * S(p, .48, .57)); lr('sleeve', K @ sl); pt = 17 * S(p, .54, .61) + petal
     for i in range(12): a = np.radians(30 * i); rad = A([-np.sin(a), np.cos(a), 0]); lr(f'petal{i}', K @ sl @ about(A([.122, .803, -.978]) + rad * .052, R(np.cross([0, 0, -1.], rad), pt)))
     bx = S(p, .50, .60); out['box'] = out['rack'] = T(0, -.055 * bx, .02 * bx); return SH.links(out)
@@ -253,4 +279,4 @@ def down_nozzles(p=1.):
     return o
 def rider_kw(p, root=None):
     """Every keyword that places the rider at progress p: rider.parts(pose='ride', t=t, **hero.rider_kw(p)). root = world matrix of the craft (without lift); default identity."""
-    e = S(p, .34, .52, 0); return dict(grips=tuple(map(tuple, grips(p))), pegs=((.2, .34, -.12), (-.2, .34, -.12)), seat=(0, .82, -.25 - .08 * e), lean=25 + 11 * e, hip_pitch=14 + 36 * e, tuck=e, head_pitch=4 * e, suit_morph=float(ramp(p, .14, .62)), root=(np.eye(4) if root is None else np.asarray(root, float)) @ g.T(0, lift(p), 0))
+    e = S(p, .34, .52, 0); return dict(grips=tuple(map(tuple, grips(p))), pegs=((.2 + peg(p), .34, -.12), (-.2 - peg(p), .34, -.12)), seat=(0, .82, -.25 - .08 * e), lean=25 + 11 * e, hip_pitch=14 + 36 * e, tuck=e, head_pitch=4 * e, suit_morph=float(ramp(p, .14, .62)), root=(np.eye(4) if root is None else np.asarray(root, float)) @ g.T(0, lift(p), 0))

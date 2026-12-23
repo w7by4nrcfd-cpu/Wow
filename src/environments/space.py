@@ -97,7 +97,7 @@ def _dem_base(W, H, VA, VO, BA, DI):
             h += .22 * max(wr, 0.) ** 2 * (1 - m)
             q = np.hypot((lond + 104) * cl / 42., (latd - 2) / 38.); th = np.exp(-q * q * 1.5); h += 5.2 * th; hs *= 1 - .85 * _ss(th, .25, .6)   # Tharsis rise, young surface
             h += .30 * m * _oct(x, y, z, 70., 6., .6, 1, 61)
-            ar = np.arctan2(latd - 2, (lond + 104) * cl); fo = 1 - abs(noise3(ar * 34, q * 1.3, 0., 45)) * 9; h -= .75 * max(fo, 0.) ** .7 * _ss(q, .22, .4) * (1 - _ss(q, .8, 1.25)) * _ss(noise3(ar * 5, q * 3, 3., 46), -.05, .25)   # radial fossae
+            ar = np.arctan2(latd - 2, (lond + 104) * cl) + .10 * wa + .05 * wb; fo = 1 - abs(noise3(ar * 13, q * 3.1, 0., 45)) * 7; h -= .28 * _ss(fo, 0., 1.) * _ss(q, .22, .4) * (1 - _ss(q, .8, 1.25)) * _ss(noise3(ar * 5, q * 3, 3., 46), .05, .45)   # a few faint, bent radial fossae
             for b in range(3):
                 a = np.radians(BA[b, 0]); c = np.radians(BA[b, 1]); r = np.arccos(min(max(sl * np.sin(c) + cl * np.cos(c) * np.cos(lo - a), -1.), 1.)) * Rk / BA[b, 2] * (1 + .1 * wa + .07 * wb)
                 h -= BA[b, 3] * (1 - _ss(r, .55, 1.05)); h += BA[b, 4] * np.exp(-((r - 1.12) / .16) ** 2) * (1 + rough); hs *= 1 - .7 * (1 - _ss(r, .6, .85))
@@ -109,13 +109,15 @@ def _dem_base(W, H, VA, VO, BA, DI):
                     h = h + VO[b, 3] * max(1 - q, 0.) ** 1.25 + fl * _ss(r, VO[b, 4], VO[b, 4] * 1.6) + VO[b, 6] * (1 - _ss(q + .06 * wb, .93, 1.)) - VO[b, 6] * .55 * (1 - _ss(q, .3, .93))
                     cq = r * (1 + .12 * wb); h -= VO[b, 5] * (1 - _ss(cq, VO[b, 4] * .8, VO[b, 4])) + VO[b, 5] * .4 * (1 - _ss(np.hypot(r * np.cos(an) - VO[b, 4] * .35, r * np.sin(an)), VO[b, 4] * .3, VO[b, 4] * .42)); hs *= _ss(q, .9, 1.4)
             if -112 < lond < -8 and -26 < latd < 36:
-                gl = _oct(x, y, z, 46., 6., .62, 1, 131); g2 = _oct(x, y, z, 150., 40., .5, 0, 151); dp = 0.; edge = 0.
+                gl = _oct(x, y, z, 46., 6., .62, 1, 131); g2 = _oct(x, y, z, 150., 40., .5, 0, 151); dp = 0.; edge = 0.; near = 9.
                 for b in range(len(VA)):
                     ax = VA[b, 0]; ay = VA[b, 1]; bx = VA[b, 2] - ax; by = VA[b, 3] - ay; px = lond - ax; py = latd - ay; t = min(max((px * bx + py * by) / (bx * bx + by * by), 0.), 1.)
                     d = np.hypot((px - t * bx) * cl, py - t * by) * _KM; hw = VA[b, 4] * (1 - t) + VA[b, 5] * t
-                    if d < hw * 2.6 + 40:
-                        hw *= 1.35; q = (d + g2 * 17 + gl * (5 + 8 * min(1., hw / 50))) / hw; wall = 1 - _ss(q, .60, 1.) ; fl = 1 - _ss(q, .3, .62)
-                        e = VA[b, 6] * (.62 * wall ** 1.35 + .30 * wall + .08 * fl); dp = max(dp, e); edge = max(edge, wall)
+                    if d < hw * 2.6 + 260:
+                        hw *= 1.35; q = (d + g2 * 34 + gl * (7 + 10 * min(1., hw / 50))) / hw; wall = 1 - _ss(q, .22, 1.18); fl = 1 - _ss(q, .2, .6); near = min(near, max(d - hw * .8, 0.) / 210.)
+                        e = VA[b, 6] * (.66 * wall + .26 * fl); w_ = max(1. - abs(dp - e) / 1.4, 0.); dp = max(dp, e) + .35 * w_ * w_ * (min(dp, e) > .01); edge = max(edge, wall)       # soft union, no crease where two troughs meet
+                if near < 1.:                                                                # branching side valleys: meandering zero lines of two noise fields, they fade away from the trunk
+                    b1 = 1 - abs(_oct(x + 22 * wa, y, z, 190., 22., .52, 0, 211)) * 6.5; b2 = 1 - abs(_oct(x, y + 18 * wb, z, 84., 12., .55, 0, 223)) * 5.; dp += (1 - near) ** 1.4 * (1 - _ss(edge, .2, .9)) * (2.3 * _ss(b1, 0., 1.) + 1.0 * _ss(b2, .1, 1.) * _ss(b1, -1.6, .4)) * (.6 + .8 * _ss(g2, -.2, .3))
                 mesa = _ss(_oct(x, y, z, 85., 12., .5, 0, 171), .05, .3) * 2.1 * _ss(dp, 3.2, 6.)
                 h += -dp + mesa + edge * (.35 * gl + .22 * _oct(x, y, z, 14., 5., .6, 2, 191)); hs *= 1 - .92 * _ss(dp, .3, 1.5)
             cap = _ss(latd + wa * 2.4, 78., 84.); sp = np.sin(7 * lo + (90 - latd) * 1.55 + 1.6 * wb); h += cap * (2.1 + .5 * _ss(sp, -.2, .7) + .1 * rough)
@@ -182,7 +184,7 @@ def _mars_tone(L, cr, cav, hi, ice):
             out[j, i] = t
     return out
 @functools.lru_cache(None)
-def mars_maps(): return _cached('mars_v2', _bake_mars)
+def mars_maps(): return _cached('mars_v3', _bake_mars)
 
 # =============================================================== ATMOSPHERE (single scattering + isotropic multi-scatter term)
 @nb.njit(**_f)
@@ -324,8 +326,8 @@ def _emissive(V, F, N, UV, tex, name):
     """Black surface with an emissive texture that is never light-sampled (no noise), but is still seen by bounces and reflections."""
     p = mi.Properties(); p['mesh_bsdf'] = mi.load_dict({'type': 'twosided', 'bsdf': {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': 0.}}})
     p['mesh_emitter'] = mi.load_dict({'type': 'area', 'sampling_weight': 0., 'radiance': {'type': 'bitmap', 'bitmap': mi.Bitmap(np.ascontiguousarray(tex, np.float32)), 'raw': True, 'wrap_mode': 'clamp'}})
-    x = mi.Mesh(name, len(V), len(F), has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x); q['vertex_positions'] = mi.Float(V.astype(np.float32).ravel()); q['vertex_normals'] = mi.Float(N.astype(np.float32).ravel())
-    q['faces'] = mi.UInt32(F.astype(np.uint32).ravel()); q['vertex_texcoords'] = mi.Float(UV.astype(np.float32).ravel()); q.update(); return x
+    x = mi.Mesh(name, len(V), len(F), has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x); q['vertex_positions'] = mi.Float(R._al(V, np.float32)); q['vertex_normals'] = mi.Float(R._al(N, np.float32))
+    q['faces'] = mi.UInt32(R._al(F, np.uint32)); q['vertex_texcoords'] = mi.Float(R._al(UV, np.float32)); q.update(); return x
 def _view(cam, W, H, ss, m, center, radius, Rk, rot):
     """Extended super-sampled camera rays in the planet frame. -> dirs (h,w,3), origin km, pixel angle, plate size"""
     w = int(round(W * (1 + 2 * m) * ss)); h = int(round(H * (1 + 2 * m) * ss)); t = 18. / cam.focal; L = max(W, H); x = ((np.arange(w) + .5) / ss - m * W - W / 2) / (L / 2) * t; y = -((np.arange(h) + .5) / ss - m * H - H / 2) / (L / 2) * t
@@ -550,13 +552,13 @@ def _splat(im, X, Y, C, s):
             for i in range(max(i0 - r, 0), min(i0 + r + 1, w)):
                 v = k * np.exp(-((i + .5 - X[q]) ** 2 + (j + .5 - Y[q]) ** 2) / (2 * s[q] ** 2))
                 for c in range(3): im[j, i, c] += v * C[q, c]
-def stars(out, cam, gain=2.6, milky=1., cam1=None):
-    """Replaces the (soft) environment stars by crisp sub-pixel stars and a full-res Milky Way on sky pixels. cam1: camera at shutter close -> star trails."""
-    H, W = out['rgb'].shape[:2]; D = cam.rays(W, H); k = 2; bg = cv2.resize(_milky(D[::k, ::k], _gal()), (W, H), interpolation=cv2.INTER_CUBIC) * .0055 * milky; d, f, c = _catalog(); q = H / 960
+def stars(out, cam, gain=2.6, milky=1., cam1=None, size=0., sat=1.):
+    """Replaces the (soft) environment stars by crisp sub-pixel stars and a full-res Milky Way on sky pixels. cam1: camera at shutter close -> star trails. size > 0 lets the brighter stars grow, sat > 1 widens their colours (blue, white, amber)."""
+    H, W = out['rgb'].shape[:2]; D = cam.rays(W, H); k = 2; bg = cv2.resize(_milky(D[::k, ::k], _gal()), (W, H), interpolation=cv2.INTER_CUBIC) * .0055 * milky; d, f, c = _catalog(); c = np.maximum(1 + (c - 1) * sat, .05); q = H / 960
     im = np.zeros((H, W, 3)); n = 1 if cam1 is None else 12
     for a in range(n):
         F, R_, U = (cam.f, cam.r, cam.u) if n == 1 else (lerp(cam.f, cam1.f, a / (n - 1)), lerp(cam.r, cam1.r, a / (n - 1)), lerp(cam.u, cam1.u, a / (n - 1))); z = d @ F; ok = z > .1; t = 18. / cam.focal; l = max(W, H) / 2; X = d @ R_ / np.where(ok, z, 1) / t * l + W / 2; Y = H / 2 - d @ U / np.where(ok, z, 1) / t * l; ok &= (X > -4) & (X < W + 4) & (Y > -4) & (Y < H + 4)
-        s = (.52 + .30 * np.clip(f[ok] * 4, 0, 1.6)) * max(q, .75) ** .8; _splat(im, X[ok], Y[ok], (np.minimum(f[ok], 1.1) ** .8)[:, None] * c[ok] * 1.5 * q ** 1.4 * gain / n, s)
+        s = (.52 + .30 * np.clip(f[ok] * 4, 0, 1.6) + size * np.clip(f[ok] - .05, 0, 1) ** .7) * max(q, .75) ** .8; _splat(im, X[ok], Y[ok], (np.minimum(f[ok], 1.1) ** .8)[:, None] * c[ok] * 1.5 * q ** 1.4 * gain / n, s)
     nn = np.clip(np.linalg.norm(out['nrm'], axis=-1, keepdims=True), 0, 1); sky = bg + im; pure = nn < .01; env = np.median(out['raw'][pure[..., 0]], axis=0) if pure.any() else 0.; r = np.where(pure, sky, np.maximum(out['rgb'] - (1 - nn) * env, 0) + (1 - nn) * sky); b = np.where(pure, sky, out.get('bg', out['raw'])); return {**out, 'rgb': r.astype(np.float32), 'bg': b.astype(np.float32)}
 
 def sun(out, cam, sun_dir, planets=(), E=None, size=1., glare=1., spikes=1., ghosts=.5, tint=(1, .97, .92), seed=3):
@@ -705,7 +707,7 @@ def _rock_obj(k, items, name):
     Vs, Fs, Ns, Us, o = [], [], [], [], 0
     for M, lv in items: V, F, N, U = asteroid_mesh(k, lv); M = np.asarray(M, float); Vs.append((V @ M[:3, :3].T + M[:3, 3]).astype(np.float32)); Ns.append(_n(N @ np.linalg.inv(M[:3, :3])).astype(np.float32)); Fs.append(F + np.uint32(o)); Us.append(U); o += len(V)
     V, F, N, U = map(np.concatenate, (Vs, Fs, Ns, Us)); p = mi.Properties(); p['mesh_bsdf'] = _rock_bsdf(k); x = mi.Mesh(name, len(V), len(F), has_vertex_normals=True, has_vertex_texcoords=True, props=p); q = mi.traverse(x)
-    q['vertex_positions'] = mi.Float(V.ravel()); q['vertex_normals'] = mi.Float(N.ravel()); q['faces'] = mi.UInt32(F.ravel()); q['vertex_texcoords'] = mi.Float(U.ravel()); q.update(); return x
+    q['vertex_positions'] = mi.Float(R._al(V, np.float32)); q['vertex_normals'] = mi.Float(R._al(N, np.float32)); q['faces'] = mi.UInt32(R._al(F, np.uint32)); q['vertex_texcoords'] = mi.Float(R._al(U, np.float32)); q.update(); return x
 def asteroid(scene, k, tf, name=None, lv=7):
     """One hero asteroid: shape k 0..13, tf 4x4 (scale = radius in metres)."""
     scene.n += 1; name = name or f'ast{scene.n}'; return scene.light(name, _rock_obj(k, [(tf, lv)], name))

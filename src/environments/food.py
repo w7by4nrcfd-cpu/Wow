@@ -362,6 +362,7 @@ def noodle_crumbs(n=26, at=(.092, 0.), spread=(.030, .040)):
 def noodle_mat():
     """Fried wheat: pale straw to toasted, faint blisters, oily sheen."""
     n = 256; u = np.linspace(0, 1, n)[None, :, None]; a, b, c = (np.array(srgb(q)) for q in ('#FBDDA6', '#F3BD78', '#DD9A55')); col = np.where(u < .5, a + (b - a) * u * 2, b + (c - b) * (u * 2 - 1)); return Mat(color=to_srgb(np.broadcast_to(col, (4, n, 3)).copy()), rough=.38, flat=.45, coat=.18, coat_gloss=.7, uv=1., clamp=True)
+@functools.lru_cache(None)
 def noodle_packet(tear=.46):
     """Torn, unbranded instant-noodle packet with the brick sliding out towards +x, crumbs beside it. ~.17 m long, lies on y=0."""
     def film(inner):
