@@ -8,7 +8,7 @@ from ..particles.volumes import _ss, _tri
 
 # ================================================================== shot 'liftoff'
 LIFTOFF_T0 = 14.6                                                                 # film time of the shot, drives the traffic
-LIFTOFF_GRADE = dict(exposure=.10, contrast=1.24, sat=1.05, split=((.74, 1., 1.36), (1.02, 1., .97)), bloom_s=.11, bloom_t=1.1, vignette=.26, ca=.0005, grain=.008)
+LIFTOFF_GRADE = dict(exposure=.02, contrast=1.30, sat=1.02, split=((.74, 1., 1.36), (1.02, 1., .97)), bloom_s=.11, bloom_t=1.1, vignette=.26, ca=.0005, grain=.008)
 _ALT = CubicSpline([-2.4, -1.9, -1.0, 0., 1., 2.], [0., .05, .85, 2.7, 5.9, 13.2], bc_type=((1, 0.), 'not-a-knot'))      # hull height above its parked height: slow to break loose, then a steady pull
 def liftoff_alt(t): return float(_ALT(t)) if t > -2.4 else 0.
 def liftoff_ship(t):
@@ -40,8 +40,8 @@ def liftoff_rig(sc, X, cam):
     for n, p, I in LIFT_COCKPIT: sc.light(n, {'type': 'point', 'position': (X @ [*p, 1.])[:3].tolist(), 'intensity': {'type': 'rgb', 'value': [float(v) for v in I]}})
 LIFT_RIG = [  # name, centre, aim, long axis, (length, width), colour, radiance, edge softness (length, width)
     ('key', (-2.2, 4.4, 4.0), (0, .1, 0), 'hull', (6.0, 2.2), (.89, 1., .95), 8.4, (.4, .8)),                                                            # dusk sky behind the camera: the fill, a stop under round 1
-    ('line', (5.2, -1.2, 3.0), (0, 0, 0), (-.55, 0, .83), (9., .30), (1., .80, .60), 12., (.3, .6)), ('low', (1.2, -2.9, 3.6), (.2, 0, 0), (1, 0, 0), (6.5, 2.2), (1., .74, .48), 1.5, (.4, .8)),
-    ('sun', (7.0, 3.2, -3.9), (0, .4, 0), (0, 1, 0), (2.4, .9), (1., .69, .36), 215., (.3, .4)), ('rim', (3.4, 10.6, -4.2), (0, .5, 0), (1, 0, .3), (5., 1.8), (1., .70, .40), 62., (.4, .5)),
+    ('line', (5.2, -1.2, 3.0), (0, 0, 0), (-.55, 0, .83), (9., 2.4), (1., .82, .64), 2.6, (.3, 1.)), ('low', (1.2, -2.9, 3.6), (.2, 0, 0), (1, 0, 0), (6.5, 2.2), (1., .74, .48), 1.5, (.4, .8)),
+    ('sun', (7.0, 3.2, -3.9), (0, .4, 0), (0, 1, 0), (2.4, .9), (1., .69, .36), 165., (.3, .4)), ('rim', (3.4, 10.6, -4.2), (0, .5, 0), (1, 0, .3), (5., 1.8), (1., .70, .40), 62., (.4, .5)),
     ('road', (3.6, -3.4, 1.9), (.2, 0, 0), (1, 0, -.9), (6., 2.0), (1., .74, .48), 1.3, (.4, .8))]     # the low sun, behind right: hot edges on canopy, box, wing and hull
 LIFT_COCKPIT = [('dash0', (.14, 1.21, .66), (.42, .52, .62)), ('dash1', (-.16, 1.21, .66), (.42, .52, .62)), ('head', (.34, 1.62, .50), (1.7, 1.75, 1.8)), ('sill0', (.40, 1.40, .42), (.40, .39, .37)), ('sill1', (.34, 1.10, .40), (.22, .21, .20))]  # cabin light on the rider (hull frame, unlifted)
 LIFT_GLOW = dict(at=(.10, .42, 1.0), I=(.34, .26, .42), rgb=(1., .56, .22))        # light of each belly jet: distances below the nozzle (m), intensities, colour
@@ -206,7 +206,7 @@ def liftoff_comp(p, cam, X, c, t, **grade):
 def liftoff(t, W, H, spp): return liftoff_comp(liftoff_plates(t, W, H, spp), liftoff_cam(t), *liftoff_ship(t), t)
 LIFT_BOX = (.01, .485, .965, .84)                                                 # frame fractions, valid for t = 0..2
 LIFT_LENS = dict(coc=.8, wrap=.14, cam=1 / 80., car=1 / 50.)
-LIFT_DUST = dict(sun=.16, sky=(.17, .16, .19), albedo=(.50, .42, .33), glow=110., clear=.85, kw=dict(size=.85, height=1.5, speed=22., reach=7.5, sigma=1., rate=560))
-LIFT_SHEET = dict(gain=2.2, reach=22., rgb=(.30, .22, .16), glow=.5)
+LIFT_DUST = dict(sun=.10, sky=(.17, .16, .19), albedo=(.46, .42, .37), glow=70., clear=.85, kw=dict(size=.85, height=1.5, speed=22., reach=7.5, sigma=1., rate=560))
+LIFT_SHEET = dict(gain=2.2, reach=22., rgb=(.18, .165, .16), glow=.25)
 LIFT_JET = dict(radius=1.12, length=27., gain=1.)                                    # belly jets: exit radius (of the nozzle), length in radii at full throttle, brightness
 SHOTS = dict(liftoff=liftoff)

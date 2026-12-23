@@ -126,7 +126,7 @@ def main_parts(t):
     X, p = craft(t); st = float(smooth(p, .08, .10)); s = _steer(p); down = 1 - float(smoother(t, .10, .78)); up = float(smooth(t, 3.0, 5.2))
     return rest(show(hero.parts(p, throttle=spool(t), jets=puff(t), steer=s, susp=dive(t), strut=squat(t) * st, flap=trim(t))), X @ g.T(0, hero.lift(p), 0)), seat_rider(X, p, t, down=down, steer=s, yaw=20 * (1 - float(smooth(t, .2, 1.4))) + 6 * up, pitch=-16 + 14 * float(smooth(t, .2, 1.2)) - 8 * up)
 # ------------------------------------------------------------------ camera: one low move around the nose, from the front wheel to the finished ship
-_KEYS = np.array([(0., .55, .32, 2.80, -.12, .74, .20, 28.), (1.0, .72, .34, 3.20, .02, .82, .10, 26.), (2.0, .90, .50, 3.68, .15, 1.02, .0, 24.5), (2.7, .99, .66, 3.98, .21, 1.12, .0, 24.), (3.5, 1.08, .58, 4.55, .24, 1.26, .0, 24.), (4.3, 1.14, .44, 4.90, .22, 1.40, .0, 24.), (6., 1.05, .32, 5.20, .16, 1.62, .0, 25.)])
+_KEYS = np.array([(0., .55, .32, 2.80, -.12, .74, .20, 28.), (1.0, .72, .34, 3.20, .02, .82, .10, 26.), (2.0, .90, .50, 3.68, .15, 1.02, .0, 24.5), (2.7, .99, .66, 3.98, .21, 1.12, .0, 24.), (3.5, 1.08, .58, 4.78, .18, 1.26, .0, 24.), (4.3, 1.14, .44, 5.08, .13, 1.40, .0, 24.), (6., 1.05, .32, 5.20, .16, 1.62, .0, 25.)])
 _PATH = CubicSpline(_KEYS[:, 0], _KEYS[:, 1:], bc_type='natural')
 def main_cam(t):
     q = _PATH(clamp(t, 0., DUR)); hit = sum(ring(t, a, 1., 9., 9.) for a in LOCKS); w = A(.010 * np.sin(2.3 * t + .5), .007 * np.sin(3.1 * t), 0) + hit * A(.002, .006, 0); return Camera(q[:3] + w, q[3:6] - hit * A(.004, .012, 0), float(q[6]), fstop=3.5, focus=(.12, .85, .55), roll=float(-7. * smooth(t, .4, 2.6) * (1 - smooth(t, 3.6, 5.6)) + .8 * np.sin(.9 * t) + .25 * hit))
