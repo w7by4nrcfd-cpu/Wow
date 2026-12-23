@@ -5,7 +5,7 @@ def srgb(*c):
     c = c[0] if len(c) == 1 else c
     if isinstance(c, str): c = [int(c.lstrip('#')[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     c = np.asarray(c, float); return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-BRAND = {'yellow': '#FFD000', 'black': '#141414', 'white': '#FFFFFF', 'gray': '#3A3D42'}   # yellow is re-measured from the supplied logo file when present
+BRAND = {'yellow': '#FFD700', 'black': '#141414', 'white': '#FFFFFF', 'gray': '#3A3D42'}   # yellow measured on the client's reference images
 class Mat:
     """color: rgb linear | texture path | HxWx3 array(sRGB 0-1). rough/metal: float | path | HxW array. normal/bump: path|array.
     coat 0-1, coat_gloss 0-1, trans 0-1 (solid glass), sheen, aniso, spec, alpha: float|path|array (cut-out/thin), emit: radiance rgb, uv: metres per tile, tint multiplies a colour texture."""

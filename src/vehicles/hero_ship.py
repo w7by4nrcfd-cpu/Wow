@@ -297,8 +297,9 @@ def stencil_atlas(c=192):
     m = im.astype(np.float32) / 255; w = g.fbm(np.stack(np.meshgrid(np.arange(8 * c), np.arange(4 * c)), -1).reshape(-1, 2) * (1 / 26), 1., 4, seed=5).reshape(m.shape); return m * np.clip(1.25 - 1.6 * np.maximum(w - .12, 0) * 3, .25, 1)
 # part, approximate centre (left side), up, width, cell, material suffix (w light on dark, k dark on yellow), sides
 Y_ = (0, 1, 0)
-DECALS = [('flankF', (.40, .905, -.02), Y_, .150, 'lift', 'w', 'LR'), ('wallF', (.36, .53, .62), Y_, .100, 'step', 'w', 'LR'), ('nup', (.19, .845, 1.10), Y_, .080, 'num', 'k', 'LR'), ('nlo2', (.17, .60, 1.24), Y_, .080, 'arrow', 'w', 'LR'),
+DECALS = [('wallF', (.36, .53, .62), Y_, .100, 'step', 'w', 'LR'), ('nup', (.19, .845, 1.10), Y_, .080, 'num', 'k', 'LR'), ('nlo2', (.17, .60, 1.24), Y_, .080, 'arrow', 'w', 'LR'),
     ('cowl0', (.385, .70, -1.06), Y_, .115, 'blast', 'k', 'LR'), ('cheek', (.31, .985, -.95), Y_, .120, 'blast', 'k', 'LR'), ('hood1', (0, .86, 1.29), (0, 0, -1), .11, 'step', 'w', ''), ('hood0', (0, .92, 1.12), (0, 0, -1), .16, 'chev', 'y', '')]
+BADGES = [('flankF', (.40, .888, -.165), Y_, .245, 'LR')]          # framed brand mark on the flanks: part, centre (left side), up, width, sides
 def flat(m, mat):
     """One planar texture projection per plate, u along the hull: per-face box mapping shatters the grain on surfaces near 45 degrees."""
     n = g.norm(np.linalg.svd(m.V - m.V.mean(0), full_matrices=False)[2][2]); f = A([0, 0, 1.]); u = g.norm(f - n * (f @ n)); u = u if abs(n[2]) < .95 else A([1., 0, 0]); m = m if m.N is not None else m.smooth(35); uv = M.get(mat).uv; m.UV = np.c_[m.V @ u, m.V @ np.cross(n, u)] / uv if uv else None; return m
@@ -318,3 +319,10 @@ def stencil(P, add):
             m = P[n + sd][0][0]; m = m if m.N is not None else m.smooth(35); q = A(c, float) * ([-1, 1, 1] if sd == 'R' else 1); i = np.argmin(((m.V - q) ** 2).sum(1)); cx, cy, cw, ch = CELL[cell]; d = patch(m, m.V[i], m.N[i], up, w, w * ch / cw)
             if d is not None and np.linalg.norm(m.V[i] - q) < .12: d.UV = np.c_[(cx + d.UV[:, 0] * cw) / 8, 1 - (cy + (1 - d.UV[:, 1]) * ch) / 4]; add(n + sd, (d, 'stencil_' + col))
             else: print('stencil misses', n + sd, m.V[i].round(3))
+    from ..core import brandlogo as BL
+    if not BL.available(): return
+    for n, c, up, w, sides in BADGES:
+        for sd in sides:
+            m = P[n + sd][0][0]; m = m if m.N is not None else m.smooth(35); q = A(c, float) * ([-1, 1, 1] if sd == 'R' else 1); i = np.argmin(((m.V - q) ** 2).sum(1)); d = patch(m, m.V[i], m.N[i], up, w, w / BL.aspect(), .0030)
+            if d is not None and np.linalg.norm(m.V[i] - q) < .12: add(n + sd, (d, 'badge'))
+            else: print('badge misses', n + sd, m.V[i].round(3))

@@ -14,7 +14,7 @@ from ..rendering import materials as M
 from ..rendering.materials import Mat, srgb
 CACHE = '/dev/shm/hs_cache'; VER = 'f3'; DETAIL = [1.]          # DETAIL[0] scales grid resolution (set by burger(detail=))
 def dn(n): return max(8, int(n * DETAIL[0]))
-YEL = srgb('#FFD000')
+YEL = srgb('#FFD700')
 CARTON_LOGO = dict(center=(0, .062, .0245), normal=(0, .0, 1), w=.05, h=.05)          # flat blank area on the front of carton(); lift .4 mm
 BAG_LOGO = dict(center=(0, .15, .0752), normal=(0, 0, 1), w=.15, h=.15)                # blank front panel of bag()
 

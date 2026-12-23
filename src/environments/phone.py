@@ -11,10 +11,11 @@ from ..core.timeline import smooth, smoother, ramp, lerp
 from ..rendering import materials as M
 from ..rendering.materials import Mat, srgb
 from .food import uvf, cached, cmesh, to_srgb
+from ..core import brandlogo as BL
 FONT = os.path.join(os.path.dirname(__file__), '../../assets/fonts/IBMPlexSansArabic-%s.ttf')
 SCREEN = (1080, 2276); BODY = (.0715, .1465, .0079); BEZEL = .0019; DISP = (BODY[0] - 2 * BEZEL, BODY[1] - 2 * BEZEL)
 LOGO_RECT = (606, 142, 1020, 246); CTA_RECT = (60, 2030, 700, 2172); PHOTO = (60, 416, 1020, 1106)
-Y, INK, GREY, LINE, BG, SOFT = (255, 205, 0), (23, 23, 26), (122, 124, 130), (232, 232, 235), (255, 255, 255), (246, 246, 247)
+Y, INK, GREY, LINE, BG, SOFT = (255, 215, 0), (23, 23, 26), (122, 124, 130), (232, 232, 235), (255, 255, 255), (246, 246, 247)
 
 # ------------------------------------------------------------------ UI
 @functools.lru_cache(None)
@@ -85,8 +86,11 @@ def _sheet(im, k, p):
     for i, t in enumerate(('قيد التحضير', 'في الطريق', 'وصل طلبك')):
         x = X1 - (X1 - X0) * i / 2; on = p >= i / 2 - .02; r = 30 if on else 22; rr(sh, (x - r, y - r, x + r, y + r), r, Y if on else (214, 214, 218)); put(sh, icon(44, _check, INK), (x, y)) if on else None; d = ImageDraw.Draw(sh); text(d, (min(max(x, 150), W - 150), y + 78), t, 38, INK if on else GREY, 'Bold' if on else 'Medium', 'mm')
     ph = _photo().crop((150, 60, 700, 640)).resize((210, 221), Image.LANCZOS); sh.paste(ph, (W - 270, 960), _mask(210, 221, 36)); text(d, (W - 306, 1024), 'برجر الجبن المشوي', 44, w='Bold'); text(d, (W - 306, 1086), 'وجبة كاملة  ×  ١', 36, GREY); text(d, (W - 306, 1144), 'بطاطس ذهبية مقرمشة', 36, GREY); d.rounded_rectangle((W / 2 - 170, H - 860 - 36, W / 2 + 170, H - 860 - 26), 5, fill=INK); im.paste(sh, (0, top), _mask(W, H - 860 + 60, 64)); return im
+@functools.lru_cache(None)
+def _mark(): return BL.raster('badge', 640)
 def screen_order(progress=0., logo=None):
     p = float(np.clip(progress, 0, 1)); im = _base().copy(); press = smooth(p, .45, .485) * (1 - smooth(p, .515, .55)); _bar(im, press, (p - .55) * 9 if p > .55 else None)
+    if logo is None and BL.available(): logo = _mark()
     if logo is not None and p < .72:
         x0, y0, x1, y1 = LOGO_RECT; L = Image.fromarray((np.clip(logo, 0, 1) * 255).astype(np.uint8), 'RGBA'); k = min((x1 - x0) / L.width, (y1 - y0) / L.height); L = L.resize((int(L.width * k), int(L.height * k)), Image.LANCZOS); im.paste(L, (x1 - L.width, (y0 + y1 - L.height) // 2), L)
     if p > .70: im = _sheet(im, float(ramp(p, .70, .80)), float(smooth(p, .82, 1.) * .5))

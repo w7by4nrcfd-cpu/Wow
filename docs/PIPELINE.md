@@ -50,3 +50,8 @@ Every external file must land in assets/licenses.json (the scripts do it). Never
 - `src/animation/edit.py` is the master cut: `SHOTS` maps film time to (scene module, shot, shot time) and `EVENTS` holds the moments that picture and sound must hit together. When a shot moves an event (a lock, the touchdown, a button), change it there too, otherwise the sound is late. `LOCKS` there repeats the values of `s03_transformation.LOCKS`.
 - `scripts/audio-mix/mix.py` builds the whole track (sfx.py, music.py, mix.py; NumPy/SciPy synthesis, no samples) into `output/audio/`, about 70 s.
 - `scripts/render/animate.py` renders film frames, resumable; `scripts/export/encode.py` refuses to encode when a frame is missing; `scripts/export/qa.py` lists black, flat and repeated frames and writes contact sheets.
+
+## Brand mark (update, replaces the earlier "no logo yet" rule)
+* The client supplied reference images. `src/core/brandlogo.py` holds the framed mark, the sticker and the app icon as vectors (data in `assets/logos/`, not in the public repository). Never redraw, tint or distort it.
+* It sits on the delivery box (both sides, back, lid), the ship's flanks, the rider's chest and back plates and the phone screen. `hero.parts()` and `rider.parts()` add it by themselves; scenes do nothing.
+* Paint yellow is `hero.YL` = brand #FFD700 as albedo. The rival stays unbranded. End card: `src/scenes/s08_brand.py`.

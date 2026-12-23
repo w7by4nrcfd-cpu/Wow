@@ -10,13 +10,14 @@ Order over p: .00-.10 belly plates slide out, legs plant | .06-.14 lift | .05-.1
 .28-.62 engines emerge, cowls close, petals set | .34-.52 rider tucks | .40-.68 nose | .50-.71 canopy sweeps over the rider | .58-.77 hull closes and locks | .74-.86 power lines. p >= .86 is fully locked."""
 import numpy as np, functools
 from ..core import geo as g
+from ..core import brandlogo as BL
 from ..core.timeline import ramp, smoother, smooth
 from ..rendering import materials as M
 from ..rendering.materials import Mat, reg, micro, worn, srgb
 from . import hero_wheels as W
 from . import hero_ship as SH
 from .panels import panel, sheet, folded, field, frame_at, off, skin, crease_line, screws, _up
-A = np.array; YL = A([.80, .482, .0085])         # signal yellow (linear albedo of the paint): lands near sRGB (225,172,25) on a lit panel; one value for bike, box, wings and suit (placeholder until the logo arrives)
+A = np.array; YL = A([.80, .543, .012])          # brand yellow #FFD700 as paint albedo (measured on the client's reference images, scaled to a physical .80): one value for bike, box, wings and suit
 def paint(rgb, alpha=.035, ior=1.53):
     """Automotive finish: clean pigment under a real varnish layer (dielectric coat over a diffuse base, energy conserving). alpha .03 = polished, .12 = satin."""
     m = Mat(raw={'type': 'twosided', 'bsdf': {'type': 'roughplastic', 'distribution': 'ggx', 'alpha': float(alpha), 'int_ior': float(ior), 'nonlinear': False, 'diffuse_reflectance': {'type': 'rgb', 'value': [float(x) for x in rgb]}}}); m.look = tuple(rgb); return m
@@ -65,6 +66,10 @@ def NOSE(P, th=np.radians(66.)):
     """(a, b): a = -.13 .. .13 around the nose (elliptic arcs, tangent to the flanks), b = 0 .. .40 from the chin over the lamp to the windscreen."""
     E, C = _nose(); P = np.asarray(P, float); t = np.clip(P[:, 1], -.008, .408); e, c = E(t), C(t); q = P[:, 0] / .13 * th; k = ((np.cos(q) - np.cos(th)) / (1 - np.cos(th)))[:, None]; o = e * [0, 1, 1] * (1 - k) + c * k; o[:, 0] = e[:, 0] * np.sin(q) / np.sin(th); return o
 def both(m): return m.sym()
+def brand_plate(w):
+    """Framed brand mark cut to its own outline: x right, y up, normal +z, centred, w metres wide."""
+    P = BL.polys('badge')[0][1][0]; h = P[:, 1].max(); V = np.r_[[[0, 0, 0.]], np.c_[(P[:, 0] - .5) * w, (h / 2 - P[:, 1]) * w, np.zeros(len(P))]]; UV = np.r_[[[.5, .5]], np.c_[P[:, 0], 1 - P[:, 1] / h]]; i = np.arange(len(P)); j = (i + 1) % len(P); F = np.c_[np.zeros(len(P), int), j + 1, i + 1]
+    F = F if np.cross(V[F[0, 1]] - V[0], V[F[0, 2]] - V[0])[2] > 0 else F[:, ::-1]; return g.Mesh(V, F, np.tile([0, 0, 1.], (len(V), 1)), UV)
 # ---------------------------------------------------------------- parts (bike rest coordinates)
 @functools.lru_cache(None)
 def build():
@@ -161,9 +166,11 @@ def _build():
     add('rack', (g.join([g.box(.30, .014, .30, .005).move(0, .982, -.84)] + [g.tube(g.catmull([[s * .09, .92, z], [s * .11, .95, z], [s * .13, .978, z]], 14), .009, 14) for s in (-1, 1) for z in (-.72, -.95)]).smooth(), 'satin_black'))
     bx = g.box(.44, .40, .38, .045, 5); lid = g.box(.452, .085, .392, .036, 5).move(y=.172); parts = [(bx.smooth(), 'box_shell'), (g.join([g.box(.446, .010, .386, .003).move(y=.127), g.box(.446, .012, .386, .003).move(y=-.165)]).smooth(), 'rubber'), (lid.smooth(), 'box_shell')]
     parts += [(g.join([g.box(.028, .39, .012, .004).move(x=s * .215, z=t * .188) for s in (-1, 1) for t in (-1, 1)] + [g.box(.09, .03, .020, .006).move(y=.115, z=-.196), g.box(.05, .022, .016, .005).move(y=.10, z=-.204)]).smooth(), 'plastic_black'), (g.join([g.box(.36, .010, .003, .001).move(y=-.10, z=-.1905), *[g.box(.003, .010, .30, .001).move(x=s * .2205, y=-.10) for s in (-1, 1)]]).smooth(), 'reflective'), (g.join([g.tube(g.catmull([[-.06, .213, 0], [-.05, .235, 0], [.05, .235, 0], [.06, .213, 0]], 24), .008, 14)]).smooth(), 'plastic_black')]
-    for s in (-1, 1): parts.append((g.Mesh([[s * .2212, -.075, -.13], [s * .2212, -.075, .13], [s * .2212, .095, .13], [s * .2212, .095, -.13]], [[0, 1, 2], [0, 2, 3]] if s < 0 else [[0, 2, 1], [0, 3, 2]], np.tile([s, 0, 0.], (4, 1)), [[0, 0], [1, 0], [1, 1], [0, 1]] if s < 0 else [[1, 0], [0, 0], [0, 1], [1, 1]]), 'logo'))
-    parts.append((g.Mesh([[-.13, -.075, -.1912], [.13, -.075, -.1912], [.13, .095, -.1912], [-.13, .095, -.1912]], [[0, 2, 1], [0, 3, 2]], np.tile([0, 0, -1.], (4, 1)), [[1, 0], [0, 0], [0, 1], [1, 1]]), 'logo')); q = g.rrect(.264, .174, .010, 6); ring = lambda r, d=0.: g.tube(np.c_[q[:, 0], q[:, 1] + .010, np.full(len(q), d)], r, 10, closed=True).smooth()      # pressed edge around the (still blank) logo panels
+    for s in (-1, 1): parts.append((g.Mesh([[s * .2212, -.075, -.13], [s * .2212, -.075, .13], [s * .2212, .095, .13], [s * .2212, .095, -.13]], [[0, 1, 2], [0, 2, 3]] if s < 0 else [[0, 2, 1], [0, 3, 2]], np.tile([s, 0, 0.], (4, 1)), [[0, 0], [1, 0], [1, 1], [0, 1]] if s < 0 else [[1, 0], [0, 0], [0, 1], [1, 1]]), 'box_shell'))
+    parts.append((g.Mesh([[-.13, -.075, -.1912], [.13, -.075, -.1912], [.13, .095, -.1912], [-.13, .095, -.1912]], [[0, 2, 1], [0, 3, 2]], np.tile([0, 0, -1.], (4, 1)), [[1, 0], [0, 0], [0, 1], [1, 1]]), 'box_shell')); q = g.rrect(.264, .174, .010, 6); ring = lambda r, d=0.: g.tube(np.c_[q[:, 0], q[:, 1] + .010, np.full(len(q), d)], r, 10, closed=True).smooth()      # pressed edge around the logo panels
     for r, k, d in ((.0019, 'box_shell', .0002), (.0008, 'satin_black', .0014)): parts.append((g.join([ring(r, d).rot('y', 90).move(.2212), ring(r, d).rot('y', -90).move(-.2212), ring(r, d).rot('y', 180).move(z=-.1912)]), k))
+    if BL.available():      # the framed mark on both sides, the back and the lid (there it reads from behind and above)
+        b = brand_plate(.24); parts.append((g.join([b.rot('y', 90).move(.2216, .010, 0), b.rot('y', -90).move(-.2216, .010, 0), b.rot('y', 180).move(0, .010, -.1916), brand_plate(.200).tf(np.array([[-1., 0, 0, 0], [0, 0, 1, .2152], [0, 1, 0, -.090], [0, 0, 0, 1]]))]), 'logo'))
     add('box', *[(m.move(0, 1.192, -.84), k) for m, k in parts])
     # pegs
     add('pegs', (g.join([g.cyl(.011, .085, .002, 20, 'x').move(s * .215, .325, -.12) for s in (-1, 1)] + [g.torus(.0112, .0014, 20, 6, 'x').move(s * (.185 + .009 * i), .325, -.12) for s in (-1, 1) for i in range(8)]).smooth(), 'steel'), (both(g.extrude([(-.03, 0), (.02, .02), (.05, .13), (.03, .15), (.0, .05), (-.04, .03)], .010, .003).tf(g.R('y', -90)).move(.168, .315, -.13)).smooth(), 'cast_alu'))
@@ -172,7 +179,13 @@ def _build():
         o[k] = []
         for m, mt in v: m = m if m.N is not None else m.smooth(35); uv = M.get(mt).uv if mt in M.REG else None; o[k].append((m.boxuv(uv) if uv and m.UV is None else m, mt))       # texture projection is baked in the rest pose: it must not swim while parts move
     return o, ST
-reg('plastic_grey')(lambda: Mat(color=(.25, .25, .26), rough=.5)); reg('reflective')(lambda: Mat(color=(.75, .76, .78), metal=.6, rough=.28)); reg('titanium_heat')(lambda: Mat(color=(.36, .27, .22), metal=1., rough=worn(.26, .2), uv=.3)); reg('nozzle')(lambda: Mat(color=(.34, .30, .27), metal=1., rough=worn(.34, .25), uv=.08)); reg('logo')(lambda: paint(YL * .94, .11))
+reg('plastic_grey')(lambda: Mat(color=(.25, .25, .26), rough=.5)); reg('reflective')(lambda: Mat(color=(.75, .76, .78), metal=.6, rough=.28)); reg('titanium_heat')(lambda: Mat(color=(.36, .27, .22), metal=1., rough=worn(.26, .2), uv=.3)); reg('nozzle')(lambda: Mat(color=(.34, .30, .27), metal=1., rough=worn(.34, .25), uv=.08)); 
+def print_mat(tex, alpha=.11, ior=1.53):
+    """Print under the same satin varnish as the shell around it. tex: sRGB image, top row first."""
+    m = Mat(raw={'type': 'twosided', 'bsdf': {'type': 'roughplastic', 'distribution': 'ggx', 'alpha': float(alpha), 'int_ior': float(ior), 'nonlinear': False, 'diffuse_reflectance': {'type': 'bitmap', 'bitmap': M.mi.Bitmap(M.srgb(np.clip(tex, 0, 1)[::-1]).astype(np.float32) * .92), 'raw': True, 'wrap_mode': 'clamp'}}}); m.look = tuple(YL); return m
+_srgb = lambda c: np.where(np.asarray(c) <= .0031308, np.asarray(c) * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
+reg('logo')(lambda: print_mat(BL.raster('badge', 1024, bg=BL.rgb(BL.COL['brown']))[..., :3], .11) if BL.available() else paint(YL * .94, .11))      # brand plates of the delivery box
+reg('badge')(lambda: print_mat(BL.panel(BL.aspect(), 1024, _srgb(GRAPHITE['color']), 1.), .07) if BL.available() else Mat(**GRAPHITE))      # framed mark on the flanks of the ship
 reg('gloss_black')(lambda: paint((.0085, .0085, .0095), .035))      # gloss black of the lamp mask and wing bands
 # ship materials
 reg('canopy_glass')(lambda: Mat(raw={'type': 'thindielectric', 'int_ior': 1.42, 'specular_transmittance': {'type': 'rgb', 'value': [.95, .95, .95]}}))       # each pane has two faces: about 86 % clear, 9 % reflective; needs render(volpath=True) so that key light reaches the cockpit

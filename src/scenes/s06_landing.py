@@ -169,11 +169,21 @@ def air():
     """Cached flow simulation of the whole landing (first call about a minute)."""
     from ..particles import flow
     return flow.blow('landing', jets, hull, IGN, 3.1, wind=(-.5, 0, 1.5), speed=15., reach=3.4, loft=14.)
+TABLES = [(1, 7., 4200, 640, 1080, 62.), (4, 30.5, 5200, 420, 930, 60.)]          # shape seed, azimuth, distance, radius, height, bed thickness (m) of the table mountains that stand behind the ship
+@functools.lru_cache(1)
+def _tables_mi():
+    """The mesas of the colony shot as this low, long view needs them: big enough to rise over the buildings. Far sides are dropped."""
+    from ..environments import mars; from ..rendering.render import to_mi
+    def mk():
+        o = []
+        for q in TABLES: m = g.orient(mars._mesa(*q)); f = m.fn(); o.append(g.Mesh(m.V, m.F[(f * (LENS - m.V[m.F[:, 0]])).sum(1) > 0], None, m.UV).smooth(50))
+        m = g.join(o); return dict(V=m.V.astype(np.float32), F=m.F.astype(np.int32), N=m.N.astype(np.float32), UV=m.UV.astype(np.float32))
+    import hashlib; d = _baked('tables_' + hashlib.md5(repr(TABLES).encode()).hexdigest()[:6], mk); return to_mi(mars._m32(d['V'], d['F'], d['N'], d['UV']), mars._mesa_mat(), 'tables')
 INSIDE = ('wheel_f', 'wheel_r', 'engine', 'exhaust', 'chain', 'swing', 'radiator')          # stowed inside the closed hull: left out to save RAM
 def ground(S, t, c):
     """mars.build() without what this camera cannot see, with the close-up pad. Coarser terrain and the light version of the buildings, 22 m and more behind the dust."""
     from ..environments import mars
-    mars.light(S); [S.extra.__setitem__(f'mars_t{i}', x) for i, x in enumerate(mars._terrain(None, mars._qkey(c), .55))]; close_pad(S, t); mars.mesas(S, c); mars.rocks(S, c, .6); mars.colony(S, t, 0., 1); mars.outpost(S); mars.rover(S, far=True); mars._trim()
+    mars.light(S); [S.extra.__setitem__(f'mars_t{i}', x) for i, x in enumerate(mars._terrain(None, mars._qkey(c), .55))]; close_pad(S, t); mars.mesas(S, c); S.extra['tables'] = _tables_mi(); mars.rocks(S, c, .6); mars.colony(S, t, 0., 1); mars.outpost(S); mars.rover(S, far=True); mars._trim()
 @functools.lru_cache(None)
 def canopy():
     """Neutral thin glass with half the mirror of hero's, so that the rider reads through it."""

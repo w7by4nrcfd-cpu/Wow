@@ -121,7 +121,7 @@ def suit_maps():
         nb = clean_normals(); d = nb * 2 - 1; cav = cv2.GaussianBlur(cv2.Sobel(d[..., 0], -1, 1, 0) + cv2.Sobel(d[..., 1], -1, 0, 1), (0, 0), 2.5); cav = A.at(np.clip(cav * 1.2, -1, 1)); src = cv2.GaussianBlur(src, (0, 0), 1.); del src, d
         p.c *= np.clip(1 + .35 * cav, .45, 1.35)[..., None].astype(np.float32); dust = sst(.5, .02, y) * .10 + .035; dust = dust * (.4 + .9 * sst(-.1, .5, A.noise(14, 4, 9))) * (1 + .8 * np.clip(-cav, 0, 1)); p.over(dust * (1 - .3 * gl), (.26, .22, .17), .86); p.r = np.clip(p.r + .10 * A.noise(30, 3, 11) - .05 * cav, .22, .95).astype(np.float32)
         return dict(c=H.u8(H.senc(A.img(p.c))), r=H.u8(A.img(p.r)), m=H.u8(A.img(p.mt)), n=H.u8(A.normal(p.h, nb, 1., 1.25)))
-    return H.cached(f'rider_maps_{VER}h', make)
+    return H.cached(f'rider_maps_{VER}i', make)
 @functools.lru_cache(None)
 def mat_suit(): d = suit_maps(); return H.tmat(d['c'], d['r'], d['m'], d['n'], sheen=.25, spec=.45)
 
@@ -179,6 +179,12 @@ LOGOS = dict(chest=((.098, 1.292), (.088, .034), 1), back=((0, 1.045), (.17, .06
 def patch(cx, cy, w, h, fr=1, r=.005, key='p', thick=.0022, B=None):
     """Thin rounded patch following the torso fabric, centred at (cx, cy); fr=1 front, -1 back. UV 0..1, v up, reads correctly from outside."""
     B = body() if B is None else B; tor = B.bweight('Spine', 'Spine1', 'Spine2', 'Pelvis', 'L Clavicle', 'R Clavicle', 'L UpperArm') > .6; a_, b_ = w / 2 - r, h / 2 - r; p = H.plate(B, lambda V, N, A: np.where(N[:, 2] * fr > .1, -H.sd_poly(np.stack([V[:, 0] - cx, V[:, 1] - cy], -1), [(-a_, -b_), (a_, -b_), (a_, b_), (-a_, b_)], r), -1.), h=thick, bevel=.0010, lift=.0008, sub=3, smooth=2, mask=tor, key=f'rider_{VER}_logo_{key}'); H.pose_plate(p); a = list(p._s); V = p.V[a[0]]; a[2] = np.stack([.5 + fr * (V[:, 0] - cx) / w, .5 + (V[:, 1] - cy) / h], 1); p._s = tuple(a); return p
+@functools.lru_cache(None)
+def name_mat(name):
+    """Brand mark woven into the name plate; plain dark plate when the logo file is missing."""
+    from ..core import brandlogo as BL
+    if not BL.available(): return mats()['logo']
+    (_, _), (w, h), _ = LOGOS[name]; k = np.where(np.array([.024, .024, .026]) <= .0031308, 0, 1.055 * np.array([.024, .024, .026]) ** (1 / 2.4) - .055); return M.Mat(color=BL.panel(w / h, 768, k, .94)[::-1].astype(np.float32), rough=.62, uv=1.)
 def logo_plate(name):
     """Blank name panel (chest | back): put the official logo texture on it."""
     (cx, cy), (w, h), fr = LOGOS[name]; return patch(cx, cy, w, h, fr, .005, name)
@@ -268,7 +274,7 @@ def helmet_paint():
         fr = z > -.02; top = H.sd_poly(np.stack([ax, T_ * .42], -1), [(.013, .05), (.030, .172), (.040, .172), (.018, .05)]); ov(s_(top) * fr, YEL, .22); ov(s_(np.abs(top - .0035) - .0009) * fr, (.5, .5, .51), .25)
         ov(s_(np.maximum(ax - .0105, -(T_ - .02))) * (T_ < .36), (.035, .035, .037), .45); chin = np.maximum(ax - .042 + .2 * (y + .094), np.abs(y + .094) - .015); ov(s_(chin) * (z > 0), (.014, .014, .015), .55); ov(s_(np.maximum(.94 - T_, -1) * .34), (.012, .012, .013), .5)
         dust = np.clip(g.fbm(P.reshape(-1, 3)[::4], 26, 4).reshape(h, -1) if False else 0, 0, 1); r = r + dust; e = lambda q: np.where(q <= .0031308, q * 12.92, 1.055 * np.maximum(q, 1e-9) ** (1 / 2.4) - .055); return dict(c=H.u8(np.clip(e(c), 0, 1)), r=H.u8(np.clip(r, .08, .9)))
-    return H.cached(f'helmet_paint_{VER}d', make)
+    return H.cached(f'helmet_paint_{VER}e', make)
 @functools.lru_cache(None)
 def helmet_mats():
     d = helmet_paint(); return dict(hshell=H.tmat(d['c'], d['r'], coat=1., coat_gloss=.985), rubber=M.get('rubber'), steel=M.get('steel'), hblack=M.Mat(color=(.016, .016, .017), rough=M.worn(.38, .2), coat=.3, uv=.12), hyel=M.Mat(color=tuple(YEL), rough=M.worn(.28, .15), coat=1., uv=.2), lining=M.Mat(color=(.022, .022, .024), rough=.95, sheen=.6, bump=M.micro('orange') * .0012, uv=.04),
@@ -386,7 +392,7 @@ def morph_parts(r, m):
     return o
 def suit_parts(r, logos=None, morph=0.):
     m = mats(); lg = logos or {}; o = [(shell().pose(r), mat_suit())] + [(a.tf(r.bone_tf('Spine2')), m[k]) for a, k in collar()] + [(H.pose_plate(p, r), m[k]) for p, k in armour()]
-    for n, a, b in (('chest', .06, .15), ('back', .18, .30)): q = logo_plate(n); o.append((H.pose_plate(q, r, offset=np.full(len(q.V), -.012 * float(smooth(morph, a, b)))), lg.get(n, m['logo'])))      # name panels sink into the fabric before the suit hardware covers them
+    for n, a, b in (('chest', .06, .15), ('back', .18, .30)): q = logo_plate(n); o.append((H.pose_plate(q, r, offset=np.full(len(q.V), -.012 * float(smooth(morph, a, b)))), lg.get(n) or name_mat(n)))      # name panels sink into the fabric before the suit hardware covers them
     return o + morph_parts(r, morph)
 def parts(pose='ride', grips=GRIPS, pegs=PEGS, seat=SEAT, head_yaw=0., head_pitch=0., visor=0., suit_morph=0., t=0., root=None, logos=None, helmet=True, **k):
     """-> [(Mesh, Mat)] ready for Scene.add_parts().

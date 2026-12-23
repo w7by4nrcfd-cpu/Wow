@@ -19,3 +19,4 @@ output/audio/*.wav
 # trademark artwork supplied for this spec ad: kept out of the public repository
 assets/logos/
 output/previews/logo_test_*.jpg
+output/previews/end_card.png
