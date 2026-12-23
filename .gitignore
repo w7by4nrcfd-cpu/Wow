@@ -1,0 +1,17 @@
+# dependencies and caches (rebuilt on demand)
+node_modules/
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
+.drjit/
+
+# renders and intermediates (reproducible from source)
+output/frames/
+output/previews/wip/
+output/audio/*.wav
+
+# local secrets
+.env
+*.key
+*.token

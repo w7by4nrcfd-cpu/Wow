@@ -1,0 +1,20 @@
+"""Studio look tests of the hero vehicle: hero_test.py out.jpg p camera [W H spp]. Neutral grey sweep, overhead bank, two strips; the rider is added by hero_rider_test.py."""
+import sys, os, time; sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+from src.rendering.render import *; from src.postprocessing import post; from src.vehicles import hero as h
+CAMS = dict(f34=((2.7, 1.05, 3.1), (0, .72, .0), 42), side=((4.6, .8, -.1), (0, .72, -.1), 45), r34=((-2.6, 1.3, -3.2), (0, .72, -.1), 42), front=((.0, .9, 5.), (0, .75, 0), 50), mac=((1.15, .75, 1.35), (.1, .62, .35), 50), bike=((2.55, 1.12, 3.05), (.0, .76, .0), 50), bikerear=((-2.4, 1.35, -3.1), (.0, .80, -.1), 50),
+    ship=((3.45, 1.40, 4.70), (.24, .80, .0), 49), shipr=((-3.35, 1.72, -4.60), (.12, .78, -.36), 48), shipside=((8.0, 1.0, .05), (0, .88, .05), 58), shipfront=((.6, 1.05, 6.4), (0, .84, 0), 60), shiplow=((3.0, .22, 3.4), (.05, .72, .1), 42), canopy=((.80, 2.00, 2.05), (.02, 1.235, .14), 60), cockpit=((1.45, 1.50, .35), (0, 1.24, .08), 48),
+    nose=((1.35, 1.35, 2.5), (.05, .90, .95), 50), bikenose=((1.05, 1.22, 2.35), (.03, .84, .66), 75), shipnose=((1.75, 1.35, 3.35), (.05, .80, 1.12), 62), bikeride=((2.55, 1.12, 3.05), (.05, .84, .0), 59), engine=((-1.35, 1.12, -2.75), (-.08, .76, -1.15), 58), belly=((2.0, .10, 1.9), (.05, .40, .05), 40), wing=((2.5, 1.35, -1.7), (.75, .55, -.65), 50), sheet=((3.3, 1.40, 4.1), (.12, .80, .02), 45))
+BANK = dict(canopy=-4.3)      # overhead strip moved aside so that its reflection clears the helmet
+def _soft_studio(f='/dev/shm/hs_cache/studio_soft.hdr'):
+    """Studio panorama without the honeycomb grids of its softboxes (they show up as zebra stripes in the glass)."""
+    if not os.path.exists(f): import cv2; os.makedirs(os.path.dirname(f), exist_ok=True); im = cv2.resize(cv2.imread('assets/hdri/studio_small_09_4k.hdr', -1), (2048, 1024), interpolation=cv2.INTER_AREA); im = cv2.GaussianBlur(np.concatenate([im] * 3, 1), (0, 0), 9.)[:, 2048:4096]; cv2.imwrite(f, im)
+    return f
+def studio(s, cam, key=1.22, bank=-1.1):
+    """Seamless sweep behind the subject as seen from `cam`; big soft sources that draw long clean highlights over the panels; bank = sideways place of the overhead strip."""
+    c = np.array(cam[0], float) - cam[1]; az = np.degrees(np.arctan2(c[0], c[2])); R = g.R('y', az); a = np.linspace(0, np.pi / 2, 24); prof = np.r_[[(9., 0)], [(-4.2 - 2.6 * np.sin(q), 2.6 - 2.6 * np.cos(q)) for q in a], [(-6.8, 9.)]]; V = np.array([(x, y, z) for z, y in prof for x in (-13., 13.)]); n = len(prof); F = np.array([f for i in range(n - 1) for f in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))]); m = g.Mesh(V, F).smooth(60); m = m if m.fn()[0, 1] > 0 else g.Mesh(m.V, m.F[:, ::-1]).smooth(60)
+    s.add(m.tf(R), M.Mat(color=(.30, .305, .315), rough=.42)); s.hdri(_soft_studio(), .32 * key, az + 180); at = lambda x, y, z: tuple((R @ [x, y, z, 1])[:3])
+    s.softbox(at(bank, 5.4, .5), (0, .5, 0), 1.3, 5.6, tuple(15. * key * np.array([1, .985, .96]))); s.softbox(at(-3.8, 2.1, .6), (0, .8, 0), .7, 3.4, tuple(9. * key * np.array([.94, .97, 1.]))); s.softbox(at(3.9, 1.9, 2.4), (0, .9, 0), 1.0, 2.6, tuple(8. * key * np.array([1, .97, .93]))); s.softbox(at(1.6, 5.0, -3.0), (0, .9, 0), 3.0, 1.2, tuple(11. * key * np.array([.95, .98, 1.])))
+def go(out, p, cam, W=432, H=540, spp=16, rider=None, exposure=0., **k):
+    t = time.time(); s = Scene(); s.add_parts(h.parts(p, **k), g.T(0, h.lift(p), 0)); s.add_parts(rider or []); print('geo', round(time.time() - t, 1), sum(len(m.F) for _, ms in s.items.values() for m in ms) // 1000, 'k faces', flush=True)
+    c = CAMS[cam] if isinstance(cam, str) else cam; studio(s, c, bank=BANK.get(cam, -1.1) if isinstance(cam, str) else -1.1); r = render(s, Camera(*c), W, H, spp, volpath=True); im = post.finish(r['rgb'], grain=0, exposure=exposure); post.save(out, im); return im
+if __name__ == '__main__': a = sys.argv; go(a[1], float(a[2]), a[3], *map(int, a[4:]), throttle=.5 if float(a[2]) > .8 else 0.)

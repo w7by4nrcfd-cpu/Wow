@@ -1,0 +1,451 @@
+MISSION MARS - asset sources and licences
+Independent, unofficial concept ad. Not affiliated with or endorsed by HungerStation, NASA, or any asset author.
+
+assets/models/sketchfab/astro_a.glb
+  Title/Author : Spaceman Model / likesenape
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/spaceman-model-4494aa9be0c84b9dbef590a588b493cf
+
+assets/models/sketchfab/astro_c.glb
+  Title/Author : Animated Astronaut Character in Space Suit Loop / LasquetiSpice
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/animated-astronaut-character-in-space-suit-loop-8fe5c8d3365e4d87bb7bc253d53a64e1
+
+assets/models/sketchfab/burger_a.glb
+  Title/Author : Tasty Burger with Fries / Šimon Ustal
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/tasty-burger-with-fries-c624b290938c411880ec5254091ab572
+
+assets/models/sketchfab/burger_b.glb
+  Title/Author : Burger / Keith Ito
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/burger-0d339a3a91304192b4fc8d61ebd48bb1
+
+assets/models/sketchfab/burger_c.glb
+  Title/Author : Fast Food Set / Ah Xun 阿勛
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/fast-food-set-50665c944e4e4979b9df5582b393a2b2
+
+assets/models/sketchfab/engine3.glb
+  Title/Author : Three Cylinder Motorcycle Engine / Jamie Hamel-Smith
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/three-cylinder-motorcycle-engine-ad2416e341cb4beca3f86b0b00e84749
+
+assets/models/sketchfab/helmet_a.glb
+  Title/Author : Motor Helmet / Tom Verbeeck
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/motor-helmet-43e1596b7548478ab4a12ee433cedd5d
+
+assets/models/sketchfab/helmet_b.glb
+  Title/Author : Elementza Bike Helmet / BaseOptimal
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/elementza-bike-helmet-02cc6c3b10d14048b06a518bb6870c40
+
+assets/models/sketchfab/helmet_c.glb
+  Title/Author : moto helmet / sayedgamal655
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac
+
+assets/models/sketchfab/helmet_d.glb
+  Title/Author : MOTO III HELMET / Netovanniy
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/moto-iii-helmet-7c4b35c5cf8f43aa89924008971b90cd
+
+assets/models/sketchfab/helmet_e.glb
+  Title/Author : Motorcycle_helmet / zakyora the clown
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/motorcycle-helmet-6c4c23305d8148ef9717799274bdde85
+
+assets/models/sketchfab/man_blend.glb
+  Title/Author : Rigged T-Pose Human Male w 50 Face Blendshapes / Mike Alger
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/rigged-t-pose-human-male-w-50-face-blendshapes-cc7e4596bcd145208a6992c757854c07
+
+assets/models/sketchfab/spacekit.glb
+  Title/Author : Space Colony Modular Kit Bash / R-LAB
+  Licence      : CC BY 4.0
+  Source       : https://sketchfab.com/3d-models/space-colony-modular-kit-bash-1ac694729ad04977ba93dafa66914aff
+
+assets/hdri/industrial_sunset_02_4k.hdr
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/industrial_sunset_02
+
+assets/hdri/kloppenheim_06_4k.hdr
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/kloppenheim_06
+
+assets/hdri/qwantani_sunset_4k.hdr
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/qwantani_sunset
+
+assets/hdri/studio_small_09_4k.hdr
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/studio_small_09
+
+assets/models/anthurium_botany_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/anthurium_botany_01
+
+assets/models/calathea_orbifolia_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/calathea_orbifolia_01
+
+assets/models/clipboard
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/clipboard
+
+assets/models/hamburger_buns
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/hamburger_buns
+
+assets/models/korean_fire_extinguisher_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/korean_fire_extinguisher_01
+
+assets/models/medical_box
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/medical_box
+
+assets/models/modified_thermos
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/modified_thermos
+
+assets/models/modular_airduct_circular_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/modular_airduct_circular_01
+
+assets/models/modular_electric_cables
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/modular_electric_cables
+
+assets/models/moon_rock_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/moon_rock_01
+
+assets/models/moon_rock_03
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/moon_rock_03
+
+assets/models/moon_rock_05
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/moon_rock_05
+
+assets/models/moon_rock_07
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/moon_rock_07
+
+assets/models/namaqualand_boulder_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/namaqualand_boulder_02
+
+assets/models/namaqualand_boulder_04
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/namaqualand_boulder_04
+
+assets/models/namaqualand_boulder_06
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/namaqualand_boulder_06
+
+assets/models/namaqualand_cliff_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/namaqualand_cliff_02
+
+assets/models/pachira_aquatica_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/pachira_aquatica_01
+
+assets/models/planter_box_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/planter_box_01
+
+assets/models/potted_plant_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/potted_plant_02
+
+assets/models/potted_plant_04
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/potted_plant_04
+
+assets/models/power_box_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/power_box_01
+
+assets/models/rock_07
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/rock_07
+
+assets/models/sand_rocks_small_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/sand_rocks_small_01
+
+assets/models/security_camera_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/security_camera_02
+
+assets/models/security_light
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/security_light
+
+assets/models/utility_box_01
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/utility_box_01
+
+assets/models/vintage_spacecraft_instrument
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/vintage_spacecraft_instrument
+
+assets/textures/aerial_rocks_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/aerial_rocks_02
+
+assets/textures/asphalt_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/asphalt_02
+
+assets/textures/asphalt_pit_lane
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/asphalt_pit_lane
+
+assets/textures/blue_metal_plate
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/blue_metal_plate
+
+assets/textures/brushed_concrete
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/brushed_concrete
+
+assets/textures/clean_asphalt
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/clean_asphalt
+
+assets/textures/concrete_floor_painted
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/concrete_floor_painted
+
+assets/textures/concrete_pavement
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/concrete_pavement
+
+assets/textures/cotton_jersey
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/cotton_jersey
+
+assets/textures/cracked_red_ground
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/cracked_red_ground
+
+assets/textures/crepe_satin
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/crepe_satin
+
+assets/textures/dashed_anti_skid_tiles
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/dashed_anti_skid_tiles
+
+assets/textures/denim_fabric
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/denim_fabric
+
+assets/textures/fabric_leather_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/fabric_leather_02
+
+assets/textures/hangar_concrete_floor
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/hangar_concrete_floor
+
+assets/textures/knitted_fleece
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/knitted_fleece
+
+assets/textures/leather_white
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/leather_white
+
+assets/textures/metal_plate
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/metal_plate
+
+assets/textures/poly_wool_herringbone
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/poly_wool_herringbone
+
+assets/textures/red_sand
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/red_sand
+
+assets/textures/rock_face
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/rock_face
+
+assets/textures/rocky_terrain_02
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/rocky_terrain_02
+
+assets/textures/rubber_tiles
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/rubber_tiles
+
+assets/textures/sandy_gravel
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/sandy_gravel
+
+assets/textures/waffle_pique_cotton
+  Title/Author : - / Poly Haven
+  Licence      : CC0 1.0
+  Source       : https://polyhaven.com/a/waffle_pique_cotton
+
+assets/models/rocketbox/Fire_Male_01
+  Title/Author : - / Microsoft (Rocketbox avatar library)
+  Licence      : MIT
+  Source       : https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Fire_Male_01
+
+assets/models/rocketbox/Sports_Male_01
+  Title/Author : - / Microsoft (Rocketbox avatar library)
+  Licence      : MIT
+  Source       : https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Sports_Male_01
+
+assets/textures/planets/earth_bump_roughness_clouds_4096.jpg
+  Title/Author : - / three.js authors / NASA
+  Licence      : MIT repository; imagery derived from NASA Blue Marble / Solar System Scope CC-BY 4.0
+  Source       : https://github.com/mrdoob/three.js/blob/dev/examples/textures/planets/earth_bump_roughness_clouds_4096.jpg
+
+assets/textures/planets/earth_day_4096.jpg
+  Title/Author : - / three.js authors / NASA
+  Licence      : MIT repository; imagery derived from NASA Blue Marble / Solar System Scope CC-BY 4.0
+  Source       : https://github.com/mrdoob/three.js/blob/dev/examples/textures/planets/earth_day_4096.jpg
+
+assets/textures/planets/earth_night_4096.jpg
+  Title/Author : - / three.js authors / NASA
+  Licence      : MIT repository; imagery derived from NASA Blue Marble / Solar System Scope CC-BY 4.0
+  Source       : https://github.com/mrdoob/three.js/blob/dev/examples/textures/planets/earth_night_4096.jpg
+
+assets/models/nasa/Advanced_Crew_Escape_Suit.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Advanced%20Crew%20Escape%20Suit/Advanced%20Crew%20Escape%20Suit.glb
+
+assets/models/nasa/Astronaut.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Astronaut/Astronaut.glb
+
+assets/models/nasa/Astronaut_Glove.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Astronaut%20Glove/Astronaut%20Glove.glb
+
+assets/models/nasa/Extravehicular_Mobility_Unit.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Extravehicular%20Mobility%20Unit/Extravehicular%20Mobility%20Unit.glb
+
+assets/models/nasa/Helmet.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Helmet/Helmet.glb
+
+assets/models/nasa/Mark_III_Spacesuit.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Mark%20III%20Spacesuit/Mark%20III%20Spacesuit.glb
+
+assets/models/nasa/Space_Exploration_Vehicle.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Space%20Exploration%20Vehicle/Space%20Exploration%20Vehicle.glb
+
+assets/models/nasa/Z2_Spacesuit.glb
+  Title/Author : - / NASA
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied)
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/3D%20Models/Z2%20Spacesuit/Z2%20Spacesuit.glb
+
+assets/textures/planets/mars_nasa_viking_1440.jpg
+  Title/Author : - / NASA/JPL-Caltech/USGS (Viking mosaic)
+  Licence      : NASA media usage guidelines (US Gov. work, no endorsement implied); repo README: "free and without copyright"
+  Source       : https://github.com/nasa/NASA-3D-Resources/blob/master/Images%20and%20Textures/Mars/Mars.jpg
+
+assets/fonts/IBMPlexSansArabic-Bold.ttf
+  Title/Author : - / IBM / Mike Abbink, Bold Monday
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Bold.ttf
+
+assets/fonts/IBMPlexSansArabic-Medium.ttf
+  Title/Author : - / IBM / Mike Abbink, Bold Monday
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Medium.ttf
+
+assets/fonts/IBMPlexSansArabic-Regular.ttf
+  Title/Author : - / IBM / Mike Abbink, Bold Monday
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-Regular.ttf
+
+assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+  Title/Author : - / IBM / Mike Abbink, Bold Monday
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
+
+assets/fonts/ibmplexsansarabic-OFL.txt
+  Title/Author : - / IBM / Mike Abbink, Bold Monday
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/OFL.txt
+
+Procedural (created in this project): hero motorcycle/spacecraft and all other geometry not listed above.
+
+Software: Mitsuba 3 (BSD-3), Intel Open Image Denoise (Apache-2.0), NumPy/SciPy/Numba (BSD), OpenCV (Apache-2.0), manifold3d (Apache-2.0), FFmpeg (LGPL/GPL).
