@@ -9,6 +9,7 @@
 import os, glob, hashlib, functools, numpy as np, cv2, scipy.fft as sf
 from numba import njit, prange
 from ..core import geo as g
+from ..core.timeline import smooth
 from . import volumes as V
 DISK = os.environ.get('HS_DISK', '/var/tmp/hs_cache'); FM = dict(cache=True, fastmath=True); f32 = lambda a: np.ascontiguousarray(a, np.float32)
 
@@ -120,7 +121,7 @@ def _ntri3(N, x, y, z):
     return a, b, c
 @njit(parallel=True, **FM)
 def _trace(P, xi, A, q, lo, h, T0, DT, t, N, T, K, sec):
-    """Dust at points P seen at time t - xi. K: 0 lift | 1 threshold speed | 2 lift layer (m) | 3 turbulence floor (m/s) | 4 turbulence / speed | 5 turbulence tile (1/m) | 6 fallout time | 7 settling (m/s) | 8 life | 9 swept radius | 10 its growth (m/s) | 11-12 centre xz | 13 patchiness | 14 age (s) from which slow dust takes double steps
+    """Dust at points P seen at time t - xi. K: 0 lift | 1 threshold speed | 2 lift layer (m) | 3 turbulence floor (m/s) | 4 turbulence / speed | 5 turbulence tile (1/m) | 6 fallout time | 7 settling (m/s) | 8 life | 9 swept radius | 10 its growth (m/s) | 11-12 centre xz | 13 patchiness | 14 age (s) from which slow dust takes longer steps
     sec rows: azimuth (rad), half width, gain: directions with less or more dust. -> (n,2) density, mean age"""
     n = len(P); o = np.zeros((n, 2), np.float32); nt = len(A)
     for r in prange(n):
@@ -129,7 +130,7 @@ def _trace(P, xi, A, q, lo, h, T0, DT, t, N, T, K, sec):
         s = t - xi[r]; k = int(np.floor((s - T0) / DT)); st = s - (T0 + k * DT); dk = 1; rho = 0.; ag = 0.; first = True; pu = pv = pw = 0.
         if k >= nt: k = nt - 1; st = DT
         while k >= 0 and t - s < K[8]:
-            F = A[k - dk + 1]
+            F = A[k - dk // 2]
             if first: pu, pv, pw = _vel(F, q, (x - lo[0]) / h - .5, (y - lo[1]) / h - .5, (z - lo[2]) / h - .5); first = False
             u = pu; v = pv; w = pw; X = x - .5 * st * u; Y = max(y - .5 * st * v, .004); Z = z - .5 * st * w; u, v, w = _vel(F, q, (X - lo[0]) / h - .5, (Y - lo[1]) / h - .5, (Z - lo[2]) / h - .5); pu = u; pv = v; pw = w   # midpoint rule, predictor = the previous midpoint
             sp = np.sqrt(u*u + v*v + w*w); a = (K[3] + K[4] * sp) * min(Y * 8. + .25, 1.); X1 = X * K[5] + .05 * s; Y1 = Y * K[5] - .11 * s; Z1 = Z * K[5]; n0, n1, n2 = _ntri3(N, X1, Y1, Z1); u += a * n0; v += a * n1 - K[7]; w += a * n2
@@ -142,7 +143,7 @@ def _trace(P, xi, A, q, lo, h, T0, DT, t, N, T, K, sec):
                         n0 = V._tri(T, X * .31 + .2, .37 + .02 * s, Z * .31, 0); n1 = V._tri(T, X * 1.3, .1 + .35 * s, Z * 1.3, 1); az = np.arctan2(dx, dz)
                         for c in range(len(sec)): d = az - sec[c, 0]; d -= 6.2831853 * np.floor(d / 6.2831853 + .5); g_ *= 1 + (sec[c, 2] - 1) * np.exp(-(d / sec[c, 1]) ** 2)
                         f = K[0] * l * l * np.exp(-e * e) * g_ * max(1 + K[13] * (1.7 * (n0 - .5) + 1.5 * (n1 - .5)), .03) * np.exp(-(t - s) / K[6]) * st; rho += f; ag += f * (t - s)
-            x -= st * u; y -= st * v; z -= st * w; y = y if y > .002 else .004 - y * .2; s -= st; k -= dk; dk = 2 if k > 0 and t - s > K[14] and sp < 3.2 and Y > .30 else 1; st = dk * DT          # two frames at once where old dust drifts slowly above the lift layer
+            x -= st * u; y -= st * v; z -= st * w; y = y if y > .002 else .004 - y * .2; s -= st; k -= dk; dk = 1 if t - s <= K[14] or sp >= 3.2 or Y <= .30 else 3 if t - s > 2.4 * K[14] and sp < 2. else 2; dk = min(dk, k + 1); st = dk * DT          # two or three frames at once where old dust drifts slowly above the lift layer
             if y > 9. or abs(x) > 40. or abs(z) > 40.: break
         o[r, 0] = rho; o[r, 1] = ag / (rho + 1e-9)
     return o
@@ -193,26 +194,29 @@ def _fmarch(O, D, Z, Q, tn, lr, B, asp, cut):
 def _eddies(c):
     """Turbulence tile without its smallest eddies (blur c in cells): they fold the dust into popcorn, Flow._mix() replaces them."""
     from scipy.ndimage import gaussian_filter; return f32(gaussian_filter(_turb(), (c, c, c, 0), mode='wrap')) if c else _turb()
-BOX = ((-9.5, 0, -8.), (9.5, 3.6, 9.5)); VOX = .075
+BOX = ((-9.5, 0, -8.), (9.5, 3.6, 9.5)); VOX = .10
 def grid(box=BOX, vox=VOX):
     """Centres (n,3) of the light grid: ray-trace the sun against the scene there and pass the result (n,) as sunvis."""
     vd = np.ceil(np.subtract(box[1], box[0]) / vox).astype(int); return np.stack(np.meshgrid(*[o + (np.arange(n) + .5) * vox for o, n in zip(box[0], vd)], indexing='ij'), -1).reshape(-1, 3).astype(np.float32)
 class Flow(V.Puffs):
     """Lit dust volume at time t from blow() history, for one camera. Use as V.dust(..., engine=Flow(...)). sunvis = 0..1 at the points of grid() puts the real shadow of the ship into the dust.
-    lift scales the density, sectors [(azimuth deg from +Z towards +X, half width deg, gain)] thins or thickens the dust by direction, open_ (r0, r1 m) keeps the air clear close to the camera, avoid (a, b, r0, r1) the skin of a hull with the axis a-b, mixing = size (m) of the eddies that blur one second old dust, res = froxel height in pixels, ss = samples through each froxel (more = less mottling)."""
+    lift scales the density, sectors [(azimuth deg from +Z towards +X, half width deg, gain)] thins or thickens the dust by direction, open_ (r0, r1 m) keeps the air clear close to the camera, avoid (a, b, r0, r1) the skin of a hull with the axis a-b, mixing = size (m) of the eddies that blur one second old dust, res = froxel height in pixels, ss = samples through each froxel (more = less mottling), lid = where the dust fades out below the lid of the box (parts of its height)."""
     def __init__(s, F, cam, t, W, H, sun_dir, sun_rgb, sky_rgb, albedo=(.60, .39, .25), ground_rgb=None, lights=(), sunvis=None, sectors=(), lift=.55, thresh=2.2, layer=.085, turb=(.10, .20), tile=.33, fall=2.6, settle=.10, life=3., clean=(.5, .55), center=(0, 0), patch=1., 
-                 near=.7, far=17., slices=130, res=380, vox=VOX, box=BOX, g1=.68, g2=-.22, mix=.70, ms=.55, msw=.60, gain=1., light_k=.9, ground_h=1.6, cut=.01, local=.10, soft=.75, sky_dirs=5, open_=None, avoid=None, mixing=.065, cutoff=1.6, ss=1, coarse=.45):
+                 near=.7, far=17., slices=130, res=380, vox=VOX, box=BOX, g1=.68, g2=-.22, mix=.70, ms=.55, msw=.60, gain=1., light_k=.9, ground_h=1.6, cut=.01, local=.10, soft=.75, sky_dirs=5, open_=None, avoid=None, mixing=.065, cutoff=1.6, ss=1, coarse=.45, lid=(.97, .62)):
         s.n = 1; s.sun = g.norm(np.asarray(sun_dir, float)); s.E = np.asarray(sun_rgb, float); s.sky = np.asarray(sky_rgb, float); alb = np.asarray(albedo, float); s.T = V._tex(); N = _eddies(cutoff); k0 = max(int((t - life - F['t0']) / F['dt']) - 1, 0); k1 = int((t - F['t0']) / F['dt']) + 1; A = np.ascontiguousarray(F['V'][k0:max(k1, k0 + 1)]); T0 = F['t0'] + k0 * F['dt']
         K = f32([lift, thresh, layer, *turb, tile, fall, settle, life, clean[0] + clean[1] * (T0 - F['t0']), clean[1], *center, patch, coarse]); sec = f32([[np.radians(a), np.radians(b), c] for a, b, c in sectors]).reshape(-1, 3); ck = f32(cam.pos)
         def trace(P, xi):
-            r = _trace(f32(P), f32(xi), A, F['q'], F['lo'], F['h'], T0, F['dt'], t, N, s.T, K, sec)
-            if open_: d = np.clip((np.linalg.norm(P - ck, axis=1) - open_[0]) / (open_[1] - open_[0]), 0, 1); r[:, 0] *= d * d * (3 - 2 * d)
-            if avoid: a, b = f32(avoid[0]), f32(avoid[1]) - f32(avoid[0]); u = np.clip((P - a) @ b / (b @ b), 0, 1); d = np.clip((np.linalg.norm(P - a - u[:, None] * b, axis=1) - avoid[2]) / (avoid[3] - avoid[2]), 0, 1); r[:, 0] *= d * d * (3 - 2 * d)
+            """Density and age at P; what the clear zones remove anyway is not traced at all."""
+            b = f32(F['V'].shape[1:4:2]) * F['h']; q = P[:, ::2] - f32(F['lo'][::2]); w = smooth(np.minimum(q, b - q).min(1), .5, 2.3) * smooth(P[:, 1], lid[0] * box[1][1], lid[1] * box[1][1])          # soft at the lid and at the walls of the box, where the simulation piles dust up into pillars
+            if open_: w = w * smooth(np.linalg.norm(P - ck, axis=1), *open_)
+            if avoid: a, b = f32(avoid[0]), f32(avoid[1]) - f32(avoid[0]); u = np.clip((P - a) @ b / (b @ b), 0, 1); w = w * smooth(np.linalg.norm(P - a - u[:, None] * b, axis=1), *avoid[2:])
+            r = np.zeros((len(P), 2), np.float32); m = w > .006
+            if m.any(): r[m] = _trace(f32(P[m]), f32(xi)[m], A, F['q'], F['lo'], F['h'], T0, F['dt'], t, N, s.T, K, sec); r[:, 0] *= w
             return r
         s.trace = trace
         # world light grid
         s.vs = vox; s.vlo = f32(box[0]); vd = np.ceil((np.subtract(box[1], box[0])) / vox).astype(int); C = [o + (np.arange(n) + .5) * vox for o, n in zip(s.vlo, vd)]; c2 = [c[::2] + vox / 2 for c in C]; Q = np.stack(np.meshgrid(*c2, indexing='ij'), -1).reshape(-1, 3); lo_ = s.trace(Q, np.zeros(len(Q)))[:, 0].reshape([len(c) for c in c2]); up = lambda a: a.repeat(2, 0).repeat(2, 1).repeat(2, 2)[:vd[0], :vd[1], :vd[2]]
-        s.mask = m = _dil(lo_ > .004, 2); m = up(m); Q = np.stack(np.meshgrid(*C, indexing='ij'), -1)[m]; rho = np.zeros(vd, np.float32); rho[m] = s.trace(Q, np.zeros(len(Q)))[:, 0]
+        s.mask = m = _dil(lo_ > .010, 2); m = up(m); Q = np.stack(np.meshgrid(*C, indexing='ij'), -1)[m]; rho = np.zeros(vd, np.float32); rho[m] = s.trace(Q, np.zeros(len(Q)))[:, 0]
         if sunvis is not None: sv = np.asarray(sunvis, np.float32).reshape(vd)
         dirs = [(0, 1, 0)] + [(np.cos(a) * .77, .64, np.sin(a) * .77) for a in (.6, 2.17, 3.74, 5.31)][:sky_dirs - 1]
         with V.ThreadPoolExecutor(4) as ex: od, *vis = ex.map(lambda d: V._sweep(rho, d, vox), [s.sun, *dirs])

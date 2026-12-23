@@ -159,7 +159,7 @@ def liftoff_dust(o, cam, X, c, t):
 def liftoff_sheet(o, cam, t):
     """Thin veils of dust on the road, drawn in polar coordinates round the point below the ship, and the warm light of the jets on it."""
     q = LIFT_SHEET; H, W = o['depth'].shape; P = cam.pos + cam.rays(W, H) * o['depth'][..., None]; m = (o['depth'] > 0) & (P[..., 1] < .30) & (o['nrm'][..., 1] > .5) & (np.hypot(P[..., 0], P[..., 2]) < 70); p = P[m]; r = np.hypot(p[:, 0], p[:, 2]) + 1e-6; u = p / r[:, None]; w = g.fbm(p * .30 + [0, t * .6, 0], 1., 3, seed=61)
-    n = lambda f, l, v, s: g.fbm(np.c_[u[:, 0] * f + w * .3, (r - v * t) * l, u[:, 2] * f], 1., 4, seed=s); a = smooth(n(15., .07, 13., 62), -.04, .36) * .8 + smooth(n(44., .12, 17., 63), .0, .38) * .8; a = 1 - np.exp(-q['gain'] * a * smooth(r, 3., 9.) * np.exp(-r / q['reach']))
+    n = lambda f, l, v, s: g.fbm(np.c_[u[:, 0] * f + w * .3, (r - v * t) * l, u[:, 2] * f], 1., 4, seed=s); a = smooth(n(15., .07, 13., 62), -.04, .36) * .8 + smooth(n(44., .12, 17., 63), .0, .38) * .8; v_ = p - cam.pos; side = np.abs(v_ @ cam.r) / np.maximum(v_ @ cam.f, .5) * cam.focal / 36. * 2 * max(H, W) / min(H, W); a = 1 - np.exp(-q['gain'] * a * smooth(r, 3., 9.) * np.exp(-r / q['reach']) * (1 - .9 * smooth(side, .40, 1.)))
     glow = np.array([1., .62, .28]) * q['glow'] / (1 + (r / 11.) ** 2)[:, None]; x = o['rgb'].copy(); x[m] = x[m] * (1 - .8 * a[:, None]) + (np.array(q['rgb']) + glow) * a[:, None]; return x.astype(np.float32)
 @nb.njit(parallel=True, cache=True, fastmath=True)
 def _jet(O, D, Z, J, Q, T, t):
@@ -180,10 +180,11 @@ def _jet(O, D, Z, J, Q, T, t):
                 tl = x / L; w = min(tl / .5, 1.); ro = (1. + .55 * (1 - np.exp(-x / 1.6))) * (1 - .30 * tl); U = x * .030 - t * 3.3 + sd; k = .75 * w * w; y += k * (_tri(T, U * .55, sd, .31, 0) - .5) * 2; z += k * (_tri(T, U * .55, .67, sd, 0) - .5) * 2; rho = np.sqrt(y * y + z * z)
                 if rho > ro * 1.7: continue
                 n0 = _tri(T, U, y * .16 + sd, z * .16, 0) - .5; n1 = _tri(T, U * 2.4, y * .42, z * .42 + sd, 3) - .5; rn = rho * (1 - w * (1.0 * n0 + .35 * n1)); g_ = rn / ro; lim = 1 - _ss(.72 - .40 * tl, 1.05, g_)
-                rc = .66 * (1 - .72 * min(tl / .8, 1.)); core = np.exp(-(rn / rc) ** 2) * (.30 + 1.5 * np.exp(-tl / .20)) * (1 - _ss(.45, .85, tl)); ph = x / (4.2 * (1 - .35 * tl)); f = ph - np.floor(ph); d = abs(f - .55) * 2; am = np.exp(-ph * .42) * _ss(0., .4, ph) * (1 - _ss(.45, .75, tl)); dia = am * max(0., 1 - d * 1.05 - rn * 1.25) ** 1.4; obl = am * np.exp(-((rn - .80 * min(d, 1.)) / .10) ** 2) * (1 - _ss(.6, .9, rn))
+                ph = x / (4.2 * (1 - .35 * tl)); f = ph - np.floor(ph); d = abs(f - .55) * 2; am = np.exp(-ph * .36) * _ss(0., .4, ph) * (1 - _ss(.50, .80, tl)); rc = .52 * (1 - .72 * min(tl / .8, 1.)) * (1. + .30 * am * (d - .5)); core = np.exp(-(rn / rc) ** 2) * (.30 + 1.3 * np.exp(-tl / .16)) * (1 - _ss(.45, .85, tl)) * (1. - .55 * am * d)       # the core pinches and dims between the shock discs
+                dia = am * max(0., 1 - d * 1.05 - rn * 1.25) ** 1.4; obl = am * np.exp(-((rn - .80 * min(d, 1.)) / .10) ** 2) * (1 - _ss(.6, .9, rn))
                 sheath = np.exp(-((g_ - .74) / .20) ** 2) * np.exp(-tl / .40) * max(0., .6 + .9 * n1 + 1.1 * n0); tail = np.exp(-(g_ / .62) ** 2) * _ss(.12, .55, tl) * (1 - _ss(.45, .95, tl * (1 - 1.1 * n0 - .4 * n1))) * (1 - _ss(.70, 1., tl)) * max(0., .55 + 2.0 * n0 + .3 * n1); c = _ss(.38, .85, tl + .25 * n0)
                 e = h * ds * lim * (1. if s < zn else 0.); e1 = h * ds * lim
-                for a, b in ((0, e), (1, e1)): V[r, a, 0] += b * (1.9 * core + 11. * dia + .45 * obl + .06 * sheath + tail * (.34 + .56 * c)); V[r, a, 1] += b * (2.4 * core + 11. * dia + .80 * obl + .20 * sheath + tail * (.36 - .06 * c)); V[r, a, 2] += b * (3.3 * core + 11.6 * dia + 1.5 * obl + .62 * sheath + tail * (.52 - .46 * c))
+                for a, b in ((0, e), (1, e1)): V[r, a, 0] += b * (1.15 * core + 12. * dia + .16 * obl + .05 * sheath + tail * (.20 + .70 * c)); V[r, a, 1] += b * (1.75 * core + 12. * dia + .36 * obl + .20 * sheath + tail * (.24 + .06 * c)); V[r, a, 2] += b * (2.8 * core + 12.6 * dia + .85 * obl + .70 * sheath + tail * (.42 - .36 * c))
     return V
 def liftoff_fire(o, cam, dn, mn, t, half=None):
     """(radiance, transmittance) of the four belly jets and the two main engines, seen by any camera or window."""
@@ -196,17 +197,18 @@ def liftoff_comp(p, cam, X, c, t, **grade):
     from ..environments import riyadh as Y; from ..particles import volumes as V; from ..postprocessing import post
     H, W = p['far']['depth'].shape; h = p['ship']; win = liftoff_window(cam, W, H); x0, y0, x1, y1 = win.box; K = win.k; at = np.s_[y0:y1, x0:x1]; dn, mn = liftoff_jets(X, c); a = np.zeros((H, W), np.float32); a[at] = cv2.resize(h['cover'], (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
     o = liftoff_dust(liftoff_far(p['far'], a, cam, t), cam, X, c, t); o['rgb'] = _soft(np.ascontiguousarray(o['rgb'], np.float32), LIFT_LENS['coc'] * H / 1920); free = {**o, 'depth': np.where(o['depth'] > 0, o['depth'], 1e5)}
-    o = V.put(o, V.heat_haze(o['rgb'], cam, free, [(q, d, r * 1.9, 2.8, 1.3) for q, d, r, k in dn] + [(q, d, r, 2.6) for q, d, r, k in mn], t, strength=.6)); S, T = liftoff_fire(o, cam, dn, mn, t); out = o['rgb'] * T + S
+    o = V.put(o, V.heat_haze(o['rgb'], cam, free, [(q, d, r * 1.9, 2.8, 1.3) for q, d, r, k in dn] + [(q, d, r, 2.6) for q, d, r, k in mn], t, strength=.22)); S, T = liftoff_fire(o, cam, dn, mn, t); out = o['rgb'] * T + S
     # the window round the craft, at K x K pixels per pixel
-    x = liftoff_marks(h); far = h['behind'] > 22; air = Y.finish_fog({**h, 'rgb': x, 'depth': np.where(far, h['behind'], 0), 'nrm': h['nrm']}, win) if far.any() else x; x = np.where(far[..., None], air, x)
+    x = liftoff_marks(h); x = x + LIFT_LENS['toe'] * np.exp(-x.max(-1, keepdims=True) / .04)      # a trace of air light in the deepest blacks of the hull
+    far = h['behind'] > 22; air = Y.finish_fog({**h, 'rgb': x, 'depth': np.where(far, h['behind'], 0), 'nrm': h['nrm']}, win) if far.any() else x; x = np.where(far[..., None], air, x)
     bg = cv2.resize(np.ascontiguousarray(o['rgb'][at], np.float32), win.size, interpolation=cv2.INTER_LINEAR); z = np.where(h['cover'] >= 1, h['depth'], np.where(h['cover'] > 0, cv2.erode(np.where(h['cover'] >= 1, h['depth'], 99.).astype(np.float32), np.ones((3, 3))), 0)); z = np.where(z > 50, 0, z).astype(np.float32); S, T = liftoff_fire(dict(h, depth=z), win, dn, mn, t, True)
     y = _shrink(_matte(x, bg, h['cover']) * T + S, K); k = a[at][..., None]; y += LIFT_LENS['wrap'] * k * cv2.GaussianBlur(np.minimum(o['rgb'][at], 6.) * (1 - k), (0, 0), 5. * H / 1920)      # the bright sky wraps round the silhouette
     e = lambda n: smooth(np.minimum(np.arange(n), np.arange(n)[::-1]), 0, 8); w = (e(y1 - y0)[:, None] * e(x1 - x0)[None])[..., None]; w = np.maximum(w, (a[at] > 0)[..., None]); out[at] = out[at] * (1 - w) + y * w
     return post.finish(out, seed=int(round(t * 60)), **{**LIFTOFF_GRADE, **grade})
 def liftoff(t, W, H, spp): return liftoff_comp(liftoff_plates(t, W, H, spp), liftoff_cam(t), *liftoff_ship(t), t)
 LIFT_BOX = (.01, .485, .965, .84)                                                 # frame fractions, valid for t = 0..2
-LIFT_LENS = dict(coc=.8, wrap=.14, cam=1 / 80., car=1 / 50.)
-LIFT_DUST = dict(sun=.10, sky=(.17, .16, .19), albedo=(.46, .42, .37), glow=70., clear=.85, kw=dict(size=.85, height=1.5, speed=22., reach=7.5, sigma=1., rate=560))
-LIFT_SHEET = dict(gain=2.2, reach=22., rgb=(.18, .165, .16), glow=.25)
+LIFT_LENS = dict(coc=.8, wrap=.14, toe=.024, cam=1 / 80., car=1 / 50.)
+LIFT_DUST = dict(sun=.10, sky=(.17, .16, .19), albedo=(.46, .42, .37), glow=110., clear=.95, kw=dict(size=.75, height=1.1, speed=22., reach=7.5, sigma=1., rate=560))
+LIFT_SHEET = dict(gain=2.2, reach=22., rgb=(.50, .32, .17), glow=1.1)
 LIFT_JET = dict(radius=1.12, length=27., gain=1.)                                    # belly jets: exit radius (of the nozzle), length in radii at full throttle, brightness
 SHOTS = dict(liftoff=liftoff)

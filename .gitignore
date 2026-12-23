@@ -20,3 +20,5 @@ output/audio/*.wav
 assets/logos/
 output/previews/logo_test_*.jpg
 output/previews/end_card.png
+output/previews/round2/
+output/previews/round3/
