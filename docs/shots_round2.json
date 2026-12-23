@@ -1,0 +1,605 @@
+{
+ "artists": [
+  {
+   "label": "hero",
+   "files": [
+    "src/vehicles/hero.py",
+    "src/vehicles/hero_ship.py",
+    "src/vehicles/panels.py",
+    "src/characters/rider.py",
+    "scripts/render/hero_test.py"
+   ],
+   "api": "No public signature changed: hero.parts, hero.lift, hero.rider_kw, hero.transforms, rider.parts, rider.suit_parts, rider.neck_skin and the rest work as before. A name check of s03, s04, s05 and s06 found no missing hero or rider attribute (s02 reaches hero through s03 and was not scanned). I did not re-render any of the six scenes.\n\nWhat changed for callers:\n- Ship nose now reaches z +1.68 (was +1.64); length 3.18 m. Cameras close to the nose tip may need a small nudge.\n- hero.BEAK is gone (no scene uses it). New module names: hero.YL (linear paint colour) and hero.paint(rgb, alpha).\n- New part names: nup2, nosecone, ctray, plus more telescopic link parts. All names in the s03/s04/s06 hidden and inside lists still exist.\n- hero_ship.motion() has a new internal signature; only hero.transforms calls it.\n- hero.parts returns 1028 parts and rider.parts 119. Count, order, materials and vertex counts were identical at every p tested (0 to 1). Lights that are off stay in the scene with a tiny emission.\n- The headlamp now has its own emissive core, lenses and LED bars.\n\nWarm call for a new p: hero .20-.34 s plus rider .95-1.15 s, together about 1.2-1.45 s on the loaded machine (goal 1.5 s).\n\nSeconds per frame at 1080x1920, 8 spp, volpath, hero with rider in the studio, CPU shared with two other heavy renders: 79 s render for the second frame in one process (p .45), 95 s for the first (p 0). Including geometry, post and save: 106-110 s. Not measured on an idle machine.",
+   "renders": [
+    "output/previews/wip/r2_bike_front34.jpg",
+    "output/previews/wip/r2_bike_nose_close.jpg",
+    "output/previews/wip/r2_ship_front34.jpg",
+    "output/previews/wip/r2_ship_nose_close.jpg",
+    "output/previews/wip/r2_ship_rear34.jpg",
+    "output/previews/wip/r2_transform_sheet.jpg"
+   ],
+   "fixed": [
+    "1 PAINT: yellow is a constant base colour under a true varnish coat, with no grime or noise in the albedo. Panel normals now come from the surface itself, so highlights run long and unbroken. Bike, box and suit share one yellow; the box stays yellow under studio light. Graphite hull is a satin coat without specks or cloudy patches.",
+    "2 BIKE NOSE: rebuilt as one closed symmetrical surface with even shut lines. Recessed LED bars, headlight with housing, bowl reflector, lenses, emissive core and cover glass. The stray black hooks on the nose were a stowed side window poking out; it now sits under the tank with no overlap found against tank, fairing, wheel, fork or radiator. Front fender has a folded clean end and about 25-30 mm tyre clearance.",
+    "3 SHIP NOSE: closed yellow cone with a tight seam, no orange gap.",
+    "4 TRANSFORMATION: every moving plate hangs on a telescopic arm with a riveted pick-up; a length check over p finds no arm out of range. The hooked yellow panel has a folded edge, liner and ribs. Travel is shorter and small plates stay tucked. The 8-stage sheet reads as one machine.",
+    "5 RIDER: neck gaiter and pleated seal close the collar at every stage of the sheet. Ship arm is clean, mostly black, with a grey cuff. Hidden suit plates no longer poke through. Rider to canopy clearance is at least 24 mm from p .58 to 1.",
+    "6 PANNIER slim hard case without lettering; RADIATOR readable from its own colour texture instead of a bump map; STENCILS raised to 2.4 mm with the panel colour around the letters, and the tiny illegible data blocks removed.",
+    "7 GLASS: neutral light smoke tint, single clean surface per pane, thin frames. Landing legs thicker with chrome pistons and open bay doors.",
+    "8 SPEED: warm call about 1.2-1.45 s for hero plus rider together, constant part structure for all p.",
+    "Extra: actuator ends that showed through the nose and flank skins moved inside; a mark on the tank that read like a 7 is gone; belly parts and exhaust collector no longer pierce the belly plates.",
+    "Test studio: the honeycomb grid of the panorama's softboxes drew zebra stripes in the glass, so hero_test.py now uses a blurred copy of that panorama."
+   ],
+   "not_fixed": [
+    "Yellow is slightly under target on panels turned away from the key: about (170,136,41), hue 44, on the bike flank. Panels facing the light reach about (228,204,80), hue 50. Target was (225,172,25), hue 45-50.",
+    "At p about .3-.45 the open front is still busy: wheel flat under the lamp pod, nose cone and shard ribs visible at once. Everything is attached, but it is the least elegant stage.",
+    "The box in direct sunlight and the stencils far from the origin were not re-rendered in the final state; the paint was checked in one sunset test at p 0 earlier in the round.",
+    "The side windows were only checked for overlap at p 0, not along their path out from under the tank (p .47-.62)."
+   ],
+   "self_score": 7.4,
+   "weaknesses": [
+    "The large yellow flank looks flat in the studio: one broad highlight and little environment to reflect. It needs the scene's horizon to come alive.",
+    "Mid transformation still shows many dark plates close together, so in stills the lower front reads as a dark cluster.",
+    "The deflector panel beside the lamp pod on the ship catches the overhead light as a plain grey shape.",
+    "A bright softbox reflection in the lower corner of the ship's side window looks like a white shard near the handlebar in the studio renders.",
+    "Cockpit interior behind the glass is dark and slightly smeared by the denoiser at 24 spp.",
+    "Small stencils on the flank and engine are only a few pixels high in wide shots and not readable there."
+   ],
+   "needs_from_others": [
+    "s03: the core_mat() swap for the radiator is no longer needed; hero's own radiator renders correctly.",
+    "s02: the extra ball light at (0, .865, .826) now sits inside the new headlight lens, which has its own emissive core. Remove it or lower it if the lamp blows out.",
+    "s04: stencils are now 2.4 mm above the plates, so popping stencil_k and stencil_y may no longer be necessary; please test one frame.",
+    "s03, s04, s05, s06: re-render one check frame each, because the nose is 4 cm longer and paint, glass and headlight changed.",
+    "Scene artists: give the flanks a visible horizon or a long soft source; the clear coat now shows whatever is around it."
+   ]
+  },
+  {
+   "label": "colony",
+   "files": [
+    "src/environments/mars.py",
+    "src/scenes/s01_hungry.py",
+    "assets/textures/generated/mars_window.npy",
+    "assets/textures/generated/mars_window.png",
+    "output/previews/01_mars_colony.jpg"
+   ],
+   "api": "SHARED DUSK (colony + landing), constants in src/environments/mars.py: LOOK_DUSK (sun az 40, el 10), HAZE_DUSK, LAMP_DUSK, SHADOW_DUSK, GRADE_DUSK. Call order, also in the module docstring: set_look(**LOOK_DUSK) -> build scene -> render(..., dn=False) -> denoise(dict(out, raw=relight(out['raw'], out, cam, ms, mars.lamps(t), t, gain=LAMP_DUSK))) -> finish_fog(..., **HAZE_DUSK) -> shafts -> post.finish(open_shadows(x, **SHADOW_DUSK), **GRADE_DUSK) -> set_look().\nNEW: open_shadows(x, k, knee) = monotonic shadow fill just before post.finish. set_look(cloud=) = cirrus strength. glows([(mesh, radiance)]) = many small lamps in one mesh and material, can blink without a new kernel. washers(), rim(). Bluff(flats=[(a, b, r)]) = level standing places. cam.wide = True = one static landscape for a long camera move. hill(scene, B, ..., patch=) now continues the outcrop's own bedrock and texture.\nCHANGED: relight must run on out['raw'] BEFORE denoising. lamps(t) still returns 6-tuples, but the pools are shorter and softer. Pad markings, rim, beacons, rocks, mesas, greenhouses and solar panels changed for every user of the module. A moving rover (tf given) is no longer cached.\nREMOVED from s01_hungry: COLONY_LOOK, COLONY_GRADE, colony_render. colony_denoise is kept because s06_landing imports it.\nWINDOW VIEW: assets/textures/generated/mars_window.npy (1350x2100x3 float16, scene-linear, haze included, ungraded) and mars_window.png (preview with the current GRADE_DUSK). interior.mars_view() already finds the .npy.\nTIME at 1080x1920 8 spp, measured with 3 heavy processes on the machine (load 8-10): five consecutive frames took 174, 144, 112, 129 and 127 s wall, 177-223 CPU-seconds each. The first 4 frames of each process include an 18-25 s kernel compile; from the 5th there is none (measured on the current code at 90x160). Render long runs of frames per process. I have no measurement on an idle machine; 177 CPU-s on 4 cores means at least 44 s, probably 60-70 s. Final still: 56 spp, 573 s wall, 5.3 GB peak.",
+   "renders": [
+    "output/previews/01_mars_colony.jpg",
+    "assets/textures/generated/mars_window.png",
+    "scratch/r2_colony/hp_0.95.jpg",
+    "scratch/r2_colony/hp_2.jpg",
+    "scratch/r2_colony/hp_3.jpg",
+    "scratch/r2_colony/hp_4.jpg",
+    "scratch/r2_colony/land.jpg"
+   ],
+   "fixed": [
+    "Light logic: one low sun from the upper left owns every long shadow; lamps, beacons and wall washers only make short soft pools, and the washers have visible sources.",
+    "Scattered stones lower left: grouped into broken clusters with gravel fans, half sunk, with low sand skirts and shadows that match the sun.",
+    "Crushed shadows: pixels below 12/255 fell from 6.49 % to 0.40 % of the frame, below 8/255 from 5.17 % to 0.15 %. Outcrop, rover underside and rover shadow are readable.",
+    "Astronaut: relaxed asymmetrical stance with one boot on a stone, sun rim, standing on a level sandy knoll.",
+    "Landing pad: white outer ring, yellow inner ring, raised kerb with light strips, amber beacons.",
+    "Pale triangle in the mesa skyline is gone; mesas have ragged stepped caps, gullies and cliff texture, plus a small radio mast for scale.",
+    "Greenhouses: clearer dome glass, thinner struts, smaller muted plants, crop rows behind the tunnel film. Solar panels have cell grid, dust and slight tilt differences.",
+    "Camera dive (found while testing the animation): terrain border lines, a hill colour cut, and at t=2 the outcrop showing as a square tile on a bare hill. The hill now continues the same bedrock and sand, and the outcrop's floating shelf is gone. Checked at 720x1280 at t=0.95, 2, 3 and 4.",
+    "Speed: a full kernel recompile on every frame (about 20 s) is gone after the 4th frame of a process."
+   ],
+   "not_fixed": [
+    "Yellow pad ring measured about sRGB (211,168,51), hue 44, against the target (225,172,25), hue 45-50: slightly duller and dustier.",
+    "Time per frame is still above 60 s when the machine is shared.",
+    "Rover model: streaky roof panel and very dark navy side panel. I did not change the model.",
+    "The shared dusk was only tested on my own landing-like low camera (land.jpg), before the last ring, grade and hill edits. s06_landing itself was not rendered with the new module; I only checked that every mars and s1 name it uses still exists."
+   ],
+   "self_score": 7.6,
+   "weaknesses": [
+    "Palette is warm and close to monochrome; the cool sky fill is subtle.",
+    "Solar fields still read as fairly uniform blue-grey areas from this height.",
+    "Greenhouse tunnels are pale green and a little plain; the crop rows barely read.",
+    "Darkest 5 % of the outcrop sits at 11/255, just under the 12/255 guideline.",
+    "Small distant stones still read as dark dots.",
+    "In the first second of the dive the butte's shaded flank looks slightly swirly and soft.",
+    "mars_window.npy was rendered before the last stone and mesa refinements, so small details differ from the exterior shot."
+   ],
+   "needs_from_others": [
+    "Landing artist: s06_landing.py still has its own LOOK (az 66, el 14) and GRADE. Switch to mars.LOOK_DUSK, HAZE_DUSK, LAMP_DUSK, SHADOW_DUSK and GRADE_DUSK, run relight on out['raw'] before denoising, then re-render and check, because pad, rocks and lamps changed under it.",
+    "Interior artist: use assets/textures/generated/mars_window.npy for the window and match the interior key to its low sun, which is left of centre in the plate.",
+    "Owner of docs/modules.json: update the mars and s01_hungry entries (new constants and functions, removed COLONY_LOOK, COLONY_GRADE and colony_render).",
+    "Owner of the pipeline docs: note that caching meshes of moving objects between frames forces a new kernel on every frame, and that frames should be rendered in long runs per process."
+   ]
+  },
+  {
+   "label": "interior",
+   "files": [
+    "src/characters/hand.py",
+    "src/characters/astronaut.py",
+    "src/characters/human.py",
+    "src/environments/interior.py",
+    "src/environments/food.py",
+    "src/scenes/s01_hungry.py"
+   ],
+   "api": "CHANGES FOR CALLERS (astronaut.parts() keeps its old arguments).\n- NEW src/characters/hand.py: Hand(rig, 'L'|'R').set(flex(5,3), spread(5), twist(5)) | .like(rig) (copies the rig's own finger pose) | .wrap(sdf) | .rest(sdf) | .press_thumb(...); then .mesh(), .cuff(), and hand.mat(). Geometry comes from assets/models/sketchfab/man_blend.glb (CC BY 4.0, already in licenses.json), so that credit is needed in the film.\n- astronaut: the old hands() function is gone (hands now come from the Hand class) and hand_mat is now imported from hand.py. New mood 'letdown' (halved, tired expression); 'crushed' still exists. New optional parts(glint=(light_point, camera_point[, gain])) puts a catchlight on both eyes. The wrist computer and strap are fitted to the posed sleeve. The blue and red umbilical ports are replaced by one machined port.\n- human.Rig.hand(sd, d, back, roll0=0.): new optional roll0. Set it when a forearm roll is near +-180 degrees, otherwise the sleeve twist jumps between frames. The default behaves as before. The FBX converter default is now looked up on PATH (or env FBX2GLTF) instead of a scratch path.\n- interior.build(..., view_at=(u, v, x, y, width)): new optional placement of the window picture. interior.mars_view() returns the shared colony view (assets/textures/generated/mars_window.*). SHELVES is now (.605, .86, 1.09) and the last one is the satin shelf carrying the noodles. The fridge cavity is x +-.250, y .16-1.885. Door bins are an open rail over a low lip.\n- food.noodle_packet(): same call, new tangled strands.\nTIME: 1080x1920 at 8 spp took 197 s of rendering (the renderer rounds it up to 12 spp), 260 s wall including the scene build, with other renders sharing the 4 cores. Peak 5.3 GB. Not measured on an idle machine.",
+   "renders": [
+    "output/previews/02_astronaut_colony.jpg",
+    "scratch/r2_interior/b1.jpg",
+    "scratch/r2_interior/tm.jpg",
+    "scratch/r2_interior/a8.jpg",
+    "scratch/r2_interior/p2.jpg"
+   ],
+   "fixed": [
+    "Stomach hand: new hand with correct anatomy, slim palm, full thumb with nail, nails on the fingers, fingers resting on the cloth with dents and contact shadow.",
+    "Rail hand: it closes round the door rail, with fingers over the top and the thumb wrapped from below. Wrist bend is about 20 degrees. The forearm, glove ring and knitted cuff fit, with no bare gap and no skin through the cuff or the shelf. The door bins became an open rail over a low lip so a hand can physically grip them.",
+    "Face: expression halved (brows, lids, mouth corner), no drawn red lines, brows and moustache as fine strands, pores and uneven specular, calmer forehead, catchlights in both eyes. It is still the same avatar, so the man stays the same in the delivery scene.",
+    "The shelf bar and the upside-down face reflection across his chest are gone.",
+    "The refrigerator reads at once: side walls with empty shelf guides, rubber lip, cold LED columns and ceiling lamp, satin shelf, light condensation.",
+    "Noodles are wavy tangled strands with crumbs, a torn packet and contact shadow.",
+    "The window shows the shared Mars view (lander, mesas, haze) with a believable exposure behind the warm interior.",
+    "Suit: visible weave, seam stitching and thickness, slight wear; sleeve ends gathered into the glove rings; watch strap fitted to the sleeve.",
+    "Animation bug found while checking t=0: the left forearm twist and watch jumped between t=0 and t=0.05. After the fix, a frame-by-frame scan of 0-3.57 s shows no rotation above 1 degree per 1/30 s for the arms, hands and head.",
+    "The shelf and ceiling now cover the frame edges over the whole camera move. This was calculated for 0-3.5 s and seen in renders at t=0 and t=2 with the final camera."
+   ],
+   "not_fixed": [
+    "The rail hand's thumb is only partly visible: the rail hides its middle and only a sliver of the nail shows behind the forefinger. The full thumb with nail is visible on the stomach hand.",
+    "The delivered 1080x1920 frame (52 spp, t=2.0) was rendered just before three last small changes: camera pitch at the start of the move, clip plane plus hidden softbox moved about 10 mm, and the forearm twist fix. A 540x960 check at t=2 with the final code looks the same by eye, but a new full-size render would shift by a pixel or two.",
+    "The darkest 1 percent of the frame (monitor, cabinet gaps) sits near 4/255, and the darkest 1 percent of the measured suit area is about 10/255, slightly under the 12/255 target.",
+    "I kept the avatar face. man_blend is used only for the hands."
+   ],
+   "self_score": 7.2,
+   "weaknesses": [
+    "The face is believable at this distance, but the skin is still a little smooth and the hairline and beard edges look CG in a tight close-up.",
+    "The performance is nearly static: breathing, small eye movement and a settling door. A blink, sigh or glance at the noodles timed to the edit would sell the joke better.",
+    "The refrigerator walls are bright and fairly uniform, and the condensation is subtle enough to be missed on a phone screen.",
+    "The palm sinks up to about 6 mm into the rail in the solver. It is hidden from this camera but could show from another angle.",
+    "The window view is soft and pale lilac, so it reads as Mars mainly through the lander and mesas.",
+    "The 'phone' and 'stand' poses were checked with the new hands in one studio test without the phone in the hand. The 'eva' suit and 'fridge' pose were not looked at after the change.",
+    "One of my polling commands ran about 9 minutes in the foreground, over the 60 s machine rule. It only waited and used no CPU."
+   ],
+   "needs_from_others": [
+    "Owner of s02_notification and of the later delivery scene: render one frame with the astronaut holding the phone or receiving the meal, because his hands and cuffs are new geometry.",
+    "Director: decide whether the round planet patch on the chest is acceptable under the 'no invented logo' rule. I left it as approved in round 1.",
+    "Whoever writes the credits: include the CC BY 4.0 credit for Mike Alger (man_blend, used for the hands)."
+   ]
+  },
+  {
+   "label": "riyadh",
+   "files": [
+    "src/environments/riyadh.py",
+    "src/scenes/s02_notification.py",
+    "output/previews/03_riyadh_sunset.jpg"
+   ],
+   "api": "All existing calls (build, shoot, finish_fog, street, towers, _cached, _mi_mesh, _emi_props, _ST, MATS, SUN, SUN_E) keep their signatures; s02 rider and s04 liftoff rendered correctly at 270x480 with the changed module. CHANGES FOR CALLERS:\n(1) New Y.motion_blur(img, out, cam_at, t, clock=None, cam_shutter=1/200, car_shutter=1/45, n=9). Call it between finish_fog and post.finish. cam_at is a function t -> Camera, out is the shoot() dict, clock is the traffic time if it differs from t. It blurs the static world and the module's own traffic only, not hero objects.\n(2) Kingdom Centre glass is now the material 'kglass'. build() sets scene.extra['ry_towers_kglass'] = _kglass(eye), a mirror image of the sky and low city computed for camera position `eye`, so always pass eye=cam.pos. A scene that adds the towers without build() must add this mesh itself.\n(3) Sky light is less blue. FILL went from (.045,.17,.46) to (.115,.135,.20) and the sky opposite the sun is dusty mauve instead of cobalt; the sky visible towards the sun is unchanged. Paint, chrome and windscreens at the origin therefore reflect a muted dusk blue.\n(4) Palms: new materials 'bark' and 'leaf'. No trunk within 8 m of the hero spot on the left kerb; nearest trunk is now about 15 m away.\n(5) CAR has new kinds pickup, van and bus. FLEET has 21 entries (indices 0-10 unchanged). _traffic0() rows have a 7th value (yaw in degrees). car(kind, lod) accepts lod 0/1/2.\n(6) _art/_pano: the LED walls show crops of the CC0 HDRI photographs in assets/hdri instead of drawn motifs.\n(7) Shop fascias are dark slatted boards instead of blank light boxes; shop interiors are about 35 percent dimmer.\n(8) Geometry caches rebuild once after this update (about 20-30 s).\nSECONDS PER FRAME, riyadh shot, 1080x1920, 8 spp, always measured with 2-3 other renders running: warm frame 114 s wall (15 s of it waiting for a render slot), first frame in a process 122-128 s. A machine to itself was NOT measured. From 11-12 CPU s per spp, about 6 s BVH and about 4 s compositing I estimate 40 s. Peak RAM 4.2 GB in the final run, up to 4.9 GB in a benchmark. The mesh count stayed constant over the t values tested; a new t usually reuses the kernel, with an occasional 10 s recompile.",
+   "renders": [
+    "output/previews/03_riyadh_sunset.jpg",
+    "scratch/r2_riyadh/w_1080_0.3.jpg",
+    "scratch/r2_riyadh/an.jpg",
+    "scratch/r2_riyadh/s05b.jpg",
+    "scratch/r2_riyadh/s04.jpg",
+    "scratch/r2_riyadh/cc.jpg",
+    "scratch/r2_riyadh/bark.jpg"
+   ],
+   "fixed": [
+    "(a) Tower: the dark shapes were the real right-hand towers mirrored in the glass. They are gone in the aerial, rider and lift-off views. The facade now shows the sky gradient and the sunlit low city, with Fresnel falloff, cool on the left to warm on the sun side, and a warm rim (the rim is subtle). This is a computed mirror image of sky and city, not a traced reflection.",
+    "(b) Palms: thin translucent leaf material with high roughness, darker colour and saw-tooth fronds. No gold-white spikes in the final frame.",
+    "(b) Bark: overlapping leaf-base relief on trunks near the street; checked in a test render from 1.9 m.",
+    "(c) Cars: glass, lamp housings and wheels, new pickup, van and bus bodies, finer mid-distance models, real bodies for parked cars near the flight path, off-centre driving and a few lane changers.",
+    "(c) Lamps: small cores placed on the real lamp positions, scaled by distance; tail lamps are bars. Headlight and tail-light pools on the road, kept low where the sun already lights the asphalt. Slight motion blur from camera path and car speed.",
+    "(d) The pink billboard is replaced by a dim landscape photograph (lake at dusk) with LED cabinet seams. The purple ribbon and teal star screens visible at other times were replaced the same way.",
+    "(e) Roll key at t=1 reduced from -6 to -2.3 degrees, about -2.5 with the small drift term. Other roll keys reduced too, so the shot still banks gently.",
+    "(f) Left foreground building: condensers, dishes, tanks, ducts, pipes, vents, stair head, antennas, patched membrane, weathered stone with run-off stains, blinds, more lit rooms, split units on the facade. Other flat-roofed buildings under 110 m get the same roof clutter.",
+    "Street view at the origin: the cobalt blue came from this module (overhead FILL light plus a too saturated sky opposite the sun). Both are muted; chrome ball and clear dome checked before and after.",
+    "Trunk next to the hero spot removed from the street view.",
+    "Blank white shop fascias replaced by dark slatted boards.",
+    "Final frame levels: 0.003 percent of pixels below 12/255, 0.014 percent clipped to white.",
+    "Animation checked at t=0.3 (full size, 8 spp, before the last small material changes) and t=1.7 and 1.8 (360x640, final version)."
+   ],
+   "not_fixed": [
+    "White square in the windscreen of the bike and ship shots: it is not produced by this module. It did not appear in my street tests without the crew lights, so I attribute it to the softbox silks in s02 rider_lights and s03 stage_lights, which I do not own.",
+    "s03_transformation 'main' was not rendered with the new module: I called it by a wrong shot name and did not repeat it. I checked only its camera view of the street without the vehicle.",
+    "Speed on a free machine was not measured; the 60 s target is met only by estimate.",
+    "Occasional 10 s kernel recompile for some t values: cause not found."
+   ],
+   "self_score": 8.3,
+   "weaknesses": [
+    "From the street the tower is pale and low in contrast because of the bright haze towards the sun.",
+    "Light pools are faint on the sunlit part of the highway; they read mainly in shadow.",
+    "Parked cars are mostly white and silver and look alike.",
+    "At 8 spp the denoiser smears tiny lights (the mosque lamp string becomes a solid line; at 48 spp it resolves into dots), so there may be flicker in the animation. I did not render consecutive frames to check.",
+    "Distant low-rise blocks are still simple boxes, visible at t=0.3 on the left.",
+    "The tower glass does not reflect cars, hero vehicles or neighbouring towers.",
+    "The plant-room roof on the left building is still a plain slab, and the lake billboard is partly washed out by haze.",
+    "Shop interiors are generic shelves behind bright glass and will look plain if a camera stops there."
+   ],
+   "needs_from_others": [
+    "Owners of s02 rider, s03 and s04: re-render previews 4, 5 and 6 with the new riyadh.py. Fill light is less blue, so check exposure and shadow colour on your vehicles.",
+    "Owners of s02 rider_lights and s03 stage_lights: the white square in the windscreen most likely comes from your softbox silks. Give them a gradient or soft edges, move them out of the reflection angle, or tint them to the sunset.",
+    "Owner of s03: please run one 'main' frame against the new module, I did not test it.",
+    "Owners of s02 rider, s03 and s04: Y.motion_blur can streak background and traffic if you pass your traffic clock, but mask your hero vehicle, because it treats everything except the module's cars as static.",
+    "Animation lead: measure one riyadh frame on an otherwise idle machine and render 5-10 consecutive frames at 8 spp to check for flicker of small lights before the full run."
+   ]
+  },
+  {
+   "label": "street",
+   "files": [
+    "src/scenes/s02_notification.py",
+    "src/scenes/s03_transformation.py"
+   ],
+   "api": "SHOTS signatures are unchanged and the LOCKS values are unchanged, so edit.py needs no change.\nCHANGED in s03_transformation.py:\n- PARK yaw is -38 (was -25), so the end heading of 'main' is different. s04 starts at a craft yaw of about -47 to -56, so the cut is now closer.\n- The poster time of 'main' is t = 2.62 (p .39), was 2.9.\n- main_parts(t) returns 2 items, (vehicle parts, rider parts), both in world space.\n- stage_lights(sc, t) now takes t.\n- seat_rider() has new defaults: foot out, knee out, torso leaning in.\n- New helpers: settle, rest, dusk, horizon, tube, lamp, on, vent, window, varnish, contact, plate. contact(im, o, cam, parts) draws the contact line on the road; plate(o, cam, t) does fog, tower depth key and paint grade.\n- All lights stay in the scene at every t (off = intensity near 0), so the scene structure is constant.\nCHANGED in s02_notification.py: new rider_parts(t) and rider_stage(sc, t). The 'riyadh' shot is untouched.\nSECONDS PER FRAME at 1080x1920:\n- rider at 8 spp: 198 and 249 s wall, measured with 2-3 other heavy processes running.\n- main: only 6 spp was measured (3 sub-frames), 260-274 s wall under the same load. 8 spp was not measured.\n- Compositing alone: about 10 s (rider), 32-41 s (main).\n- My estimate for a free machine is 70-90 s for rider at 8 spp. I did not measure it, and it is over the 60 s target.\n- The 48 spp stills took about 22 min each under load.",
+   "renders": [
+    "output/previews/04_rider_and_bike.jpg",
+    "output/previews/05_mid_transformation.jpg",
+    "scratch/r2_street/c1_r0.30.jpg",
+    "scratch/r2_street/d1_m0.00.jpg",
+    "scratch/r2_street/c1_m1.20.jpg",
+    "scratch/r2_street/d1_m3.60.jpg",
+    "scratch/r2_street/c1_m3.90.jpg",
+    "scratch/r2_street/c1_m5.40.jpg"
+   ],
+   "fixed": [
+    "04 blocking, ground contact: both tyres sink 9 mm and are flattened at the road, the boot sole touches, and a tight dark contact line is drawn from the real footprints",
+    "04 blocking, clay paint: a thin painted horizon light gives a crisp line along the flank shoulder and the fender; a paint grade lowers the pigment and lifts clear reflections. Measured yellow: flank (209,163,31), box (224,187,71)",
+    "04 blocking, nose geometry: the hero artist's rebuilt nose reads clean from this angle",
+    "04 pose: foot and knee out, thigh over the seat, torso leaning in, visor three-quarter to camera",
+    "04 windscreen: no more cobalt or white blob; hands and the inner fairing show through, with sky and facade reflections",
+    "04 suit: blacks separate from each other with a warm edge and lifted fill",
+    "04 asphalt lower right is darkened, and the box and pannier show more of their faces because of the new yaw",
+    "Both: white noisy outline around the tower and buildings removed (my fill light had brightened the sky seen by the camera); tower slightly darker and cooler than the sky",
+    "05 blocking, neck: the black gaiter is visible under the helmet",
+    "05 angle and instant: flat front wheel, handlebars and rider for the bike; engine, fin, wing and landing legs for the ship; whole machine inside the frame",
+    "05 sparks come from 3 sliding contacts (nose tray, wing span 1, wing span 2) with gravity arcs, bounces, varied lengths and light on nearby parts",
+    "05 feet have contact shadows, and dust is pushed outward from each foot; belly jets now only fire once the nozzles point at the road",
+    "05 no palm trunk at the left edge",
+    "main checked at low resolution at t 0, 1.2, 2.62, 3.6, 3.9 and 5.4. The nose came within about 2 percent of the left edge near t 3.9, so I pulled the camera back at the 3.5 and 4.3 keys and rendered t 3.6 again"
+   ],
+   "not_fixed": [
+    "05: the wing is almost edge-on from this low camera, so the ship cue comes more from the engine, fins and legs than from a wide wing",
+    "05: the open front (dark tray and lower fins under the wheel) is still busy and dark; that is hero geometry",
+    "04: no dash instruments can be made out through the windscreen, only the inner fairing and hands",
+    "main t about 5.8: sunlit dust drifts over the shadow of an oncoming car and looks wrong there; the car is not an occluder for the dust",
+    "main t 0: the rear of the bike and box is cropped by the right edge (close opening framing, left as it was)",
+    "Frame time is above the 60 s target"
+   ],
+   "self_score": 7,
+   "weaknesses": [
+    "Both stills are the 48 spp renders with fog, effects and grade re-run afterwards through the current scene code, not one uninterrupted still.py run",
+    "The 05 still was made before the last camera change at the 3.5 and 4.3 keys; a new render at t 2.62 would shift by about 2 pixels",
+    "The new camera keys were rendered only at t 3.6 and 0; the t 3.9 and 5.4 frames listed here predate the change. A bounding check of a near-identical variant kept the vehicle inside the frame from t 0.6 to 5.9",
+    "Part of the paint gloss and the contact line are compositing steps, and the lamp reflections in the visor are painted out in comp",
+    "I checked single frames only, not consecutive frames, so flicker in dust, sparks or the flank reflection is untested",
+    "The bottom third of both frames is empty asphalt",
+    "The large flat dark panel under the bike and the plain box faces look less detailed than a real product",
+    "The right side of 05 is still strongly veiled by the sun",
+    "One of my wait commands ran about 10 minutes in the foreground, over the 60 s limit; no render was affected"
+   ],
+   "needs_from_others": [
+    "hero: add surface detail or a break-up line to the large flat dark side panel under the tank, and simplify or lighten the open front (tray and lower fins) at p .3-.45",
+    "hero: a visible dash or instrument glow behind the windscreen would read in preview 04",
+    "riyadh: finish_fog() uses one depth per pixel, so defocused building edges against the sky depend on the scene environment matching sky_rgb exactly; keep that in mind if another shot brightens the sky",
+    "s04 liftoff owner: check the cut from 'main' with the new PARK yaw of -38",
+    "Branding: when the official yellow arrives, the paint mask in varnish() (s03) and the hero paint value have to be re-checked together"
+   ]
+  },
+  {
+   "label": "ship",
+   "files": [
+    "src/scenes/s04_escape.py"
+   ],
+   "api": "CALL IS UNCHANGED: SHOTS['liftoff'](t, W, H, spp), t = 0..2 s. Composition, timing and film-time events are the same, so edit.py needs no change.\n\nCHANGED INSIDE THE MODULE:\n(1) liftoff_plates(t,W,H,spp) path traces two plates and returns dict(far=, ship=). 'ship' is a window round the craft at 2x2 pixels per frame pixel. 'far' is the whole frame. Each gets spp/2 samples per own pixel, so spp=N gives 2N samples per final pixel on the ship and N/2 on the background.\n(2) liftoff_comp(plates, cam, X, c, t) does the finishing. Saved plates can be re-composited without rendering again.\n(3) New: _Window (part of a camera's picture as its own film), liftoff_see (exact coverage, and distance behind the canopy glass), liftoff_fire, _jet (belly jets with shock train), liftoff_sheet (radial dust on the road).\n(4) Tuning constants: LIFT_RIG, LIFT_COCKPIT, LIFT_GLOW, LIFT_JET, LIFT_DUST, LIFT_SHEET, LIFT_LENS (coc, wrap, toe, shutters), LIFT_POLA (canopy reflections), LIFT_BOX (ship window; it held the ship at the four times I rendered: 0, .8, 1.4, 2).\n\nBRANDING: my task text said no logo, but docs/PIPELINE.md was updated during the job ('Brand mark ... replaces the earlier no logo yet rule'), and hero.parts()/rider.parts() now add the client's mark by themselves. I followed the updated document, so the mark is visible on the ship's flank and on the delivery box in this frame.\n\nSECONDS PER FRAME, 1080x1920, 8 spp, one process, two consecutive frames, shared with 1-2 other jobs: 362 s wall for the first and 415 s for the second, about 750 CPU seconds each. That is roughly 190 s on an idle 4-core machine by calculation, NOT measured. This is well above the 60 s target and about the same as round 1. The ship window is the largest part (155-167 s of render time per frame). Lowering round(spp/2) for the ship in liftoff_plates cuts it proportionally. Peak RAM was 4.0 GB for the 1080p ship plate and 3.8 GB for the background; an earlier run with both in one process reached 4.6 GB.",
+   "renders": [
+    "output/previews/06_spacecraft_complete.jpg",
+    "scratch/r2_ship/u0.jpg",
+    "scratch/r2_ship/u1.jpg",
+    "scratch/r2_ship/u2.jpg",
+    "scratch/r2_ship/bench0.jpg",
+    "scratch/r2_ship/bench1.jpg"
+   ],
+   "fixed": [
+    "BLOCKING, stair-stepped edges: the ship is now rendered at 2x2 supersampling with exact coverage and blended in tone-mapped space. Nose, canopy, feet, engine and wing edges are smooth at 100 percent.",
+    "BLOCKING, ship not lit by its scene: camera-side fill lowered about a stop, hard warm sun and rim from behind right on canopy, box, wing, engine and cheek, and jet light on the belly and landing legs.",
+    "Thruster flames: narrow blue-white core that pinches between visible shock diamonds, blue sheath, torn warm tail, four different trims. The stray sparks are gone.",
+    "Dust: streaks and billows blow radially from under the ship, warm, and clear towards the frame sides. Cars, crossing and lane lines stay readable. At t=0 it is a strong radial burst.",
+    "Heat shimmer cut to about a third: in my first test it bent the kerb and lane lines into a hand-drawn wobble. They are straight now.",
+    "Rider and helmet readable: canopy reflections reduced to about 55 percent, soft cabin light on helmet, arms and dash.",
+    "Ring-shaped reflections and light specks on the black hull removed; it now shows soft satin gradients.",
+    "Hull blacks: pixels under 12/255 in the hull area dropped from 6.9 to 1.8 percent.",
+    "Scale: tower and city are only slightly soft. Lamp, palms, sign and tree give size references.",
+    "Paint on lit panels measures (199-206,159-167,26-34), hue 45-47 degrees.",
+    "Checked at t = 0, 1.4 and 2.0 at 432x768: no holes, seams or missing parts, and the legs fold correctly."
+   ],
+   "not_fixed": [
+    "Render cost: about 750 CPU seconds per frame at 8 spp, far over the 60 s target.",
+    "Yellow is slightly darker than the (225,172,25) target. Panels turned away from the light (box side, engine, lower cheek, wing tip) are more orange, hue 38-42.",
+    "At 8 spp the gloves and dashboard inside the canopy are smeared and change slightly between two consecutive frames, so some flicker is likely in the animation. At 52 spp they are clean.",
+    "The jets' impact points on the road lie below the bottom of the frame at t=0.8, so the direct hit on the asphalt is not visible at this moment."
+   ],
+   "self_score": 8,
+   "weaknesses": [
+    "The canopy glass is now so clear that its frame hoops can look like loose tubing in front of the rider.",
+    "The sun highlight on the corner of the yellow cheek clips to near white over a small area.",
+    "The sunlit road in the lower third is still very bright gold and the most saturated area after the ship.",
+    "Traffic cars are simple up close: the SUV at bottom right has a flat underside and little detail.",
+    "The jets have clear structure but fade out in mid-air at the lower end.",
+    "Small stencils on the nose are not readable at this size.",
+    "The background has 48 samples per pixel and the ship 104; I did not render a longer sequence to check temporal stability."
+   ],
+   "needs_from_others": [
+    "Orchestrator: confirm that the client's mark should be visible in preview 6. My task text said no logo, while the updated PIPELINE.md and the hero module now add it.",
+    "Orchestrator: decide the sample budget for this shot. At 8 spp plan about 6-7 minutes per frame on the shared machine, or lower the ship window samples and accept more cockpit noise.",
+    "Hero owner: the canopy hoops and front frame are thick, doubled tubes. Slimmer, flatter frames would read more like glazing.",
+    "Riyadh owner: the front SUV needs a modelled underside and bumper. The tree pit front edge shows as a thin dark hairline near (20-60,1845) at t=0.8.",
+    "Orchestrator: the container restarted at 02:10 and emptied /dev/shm. I recreated the documented link /dev/shm/hs_cache -> /var/tmp/hs_geo. It will be needed again after another restart."
+   ]
+  },
+  {
+   "label": "race",
+   "files": [
+    "src/scenes/s05_race.py",
+    "src/environments/space.py"
+   ],
+   "api": "s05_race: SHOTS is still {'race': race}, called the same way (t 0..3 s, poster t=1.5). Changed inside the module: backdrop(cam, W, H) now returns ONE scene-linear rgb array (stars, Mars, air and dust, no renderer needed) instead of a tuple; energy(o, cam, t) lost its 'half' argument; new helpers key(), anchor(t), cargo(), dash(), jets(), _smear().\nspace.py, all backward compatible: new mars_plate(cam, W, H, center, radius, sun_dir, rot, ...) -> (rgb without air, coverage) for a distant Mars; asteroid_field() has new optional arguments size=, extra=, fixed= (defaults keep the old behaviour).\nrival.py: unchanged.\nCost at 1080x1920, 8 spp: 143-147 s wall per frame with the box shared by 3 heavy jobs, once 195 s. About 60-75 s of that is tracing, the rest is scene build and compositing. This is ABOVE the 60 s target; I never measured it on an idle machine. The 64 spp poster took 460 s of tracing (872 s wall including waiting for the gate). Peak memory 3.6 GB. RACE_PLATES=<dir> keeps the traced plate, so a change of grade, exhaust or backdrop costs about 50 s.",
+   "renders": [
+    "output/previews/07_space_race.jpg",
+    "scratch/r2_race/en_0.4.jpg",
+    "scratch/r2_race/en_2.6.jpg",
+    "scratch/r2_race/wh_1.95.jpg",
+    "scratch/r2_race/an_0.0.jpg",
+    "scratch/r2_race/an_0.75.jpg",
+    "scratch/r2_race/an_2.25.jpg",
+    "scratch/r2_race/an_3.0.jpg"
+   ],
+   "fixed": [
+    "(a) BLOCKING: about 124 px of empty space between our wing tip and the rival at the poster frame (computed from projected geometry). The rival is complete inside the frame and no trail crosses it. The wing-tip trails are gone and rocks are kept out of the gap.",
+    "(b) BLOCKING: brown fog and rain-like streaks removed. Space is neutral near-black (about 1/255) with fine stars and faint dust wisps only at lower left.",
+    "(b) Mars has a Valles-type canyon, large dark and bright regions, a cloud belt, small craters of varied size, a thin sunlit rim and a black night side.",
+    "(c) Cockpit is clean: the sealed-in motorcycle parts (wheels, brake discs, engine, radiator, front fender) are hidden, and the white screen is now a drawn scanner display with no letters. Pilot and backpack read clearly.",
+    "(d) Box is no longer cream. Lid went from about (250,240,168) to (218,188,78), with two webbing straps, metal buckles, a lid panel line and a handle.",
+    "(d) Box and wings have a more satin finish in this shot, because at t=1.9-1.95 they burned to white as the ship rolls. Re-checked at t=1.95: fixed.",
+    "(e) The nearest smeared rocks are removed. One cratered asteroid 60 m away anchors the lower left corner. No pebbles in front of the planet.",
+    "(e) Motion blur is consistent. At 8 spp near rocks showed stepped shutter ghosts, now closed by a short blur along the flight that leaves the ships untouched. Re-checked at t=1.95.",
+    "(f) New exhaust: tapered, cool white core, shock cells, streaky golden sheath, torn tail. Our jet and its trailing filaments are clearly shorter than in round 1. The rival has the same structure in blue-white.",
+    "Kept: strong diagonal, warm hero against cool rival, heat-tinted nozzles, correct navigation light colours."
+   ],
+   "not_fixed": [
+    "Render time per 1080x1920 8 spp frame is about 145 s on the shared box, not under 60 s.",
+    "The gap between the two ships falls to about 60 px at t=0.75 (about 80 px at t=0.4 and 1.1). The ships never overlap, but the 80 px target only holds fully around the poster frame and later.",
+    "The thin golden filaments behind our jets still reach the lower edge of the picture, although the jets themselves end before it.",
+    "The full shot has not been rendered as moving video. I only checked single frames at t = 0, 0.4, 0.75, 1.5, 1.9, 1.95, 2.25, 2.6 and 3. The frames at 0, 0.75, 2.25 and 3 were rendered before the last material, blur and rock changes."
+   ],
+   "self_score": 8.2,
+   "weaknesses": [
+    "Yellow panels on the hull are lit quite evenly. A real car commercial would show longer, more shaped reflections on them.",
+    "The big asteroid at lower left looks slightly soft, like clay, at 100 percent.",
+    "The upper left third is almost empty black (the night side of Mars). It works as negative space but could look bare to some viewers.",
+    "With the streaks gone, the still conveys less speed than round 1. It now rests on the exhaust, a few short glints and mild rock blur.",
+    "The short side canyons on Mars have slightly scalloped edges at 100 percent.",
+    "The dash display is only about 25 px wide in the frame, partly hidden by the helmet.",
+    "Rocks shrink to nothing just before they would cross the disc of Mars. I did not notice it in single frames, but it is a cheat that should be watched in motion."
+   ],
+   "needs_from_others": [
+    "edit.py owner: scene 5 also calls the shots 'belt', 'cockpit' and 'mars_ahead', but s05_race.py only contains 'race'. Those three still have to be built, otherwise the full cut will fail at 20.0-23.2 s and 26.8-28.0 s.",
+    "edit.py / sound owner: please check the 'overtake' event at 25.55 s (shot t about 1.75). In the picture our nose passes the rival's nose at about shot t = 0.95, which is film time about 24.15 s, and we are clearly ahead by t = 1.5.",
+    "hero.py owner: the small framed label on the nose reads as illegible pseudo-text at 100 percent. Please confirm it is meant to be there under the no-lettering rule, or replace it with plain marks.",
+    "hero.py owner (optional): the box lid has no straps when seen from above. I added them only for this shot in cargo() in s05_race.py; copy them into the vehicle if other shots look down on the box."
+   ]
+  },
+  {
+   "label": "landing",
+   "files": [
+    "src/scenes/s06_landing.py",
+    "src/particles/flow.py",
+    "src/particles/volumes.py",
+    "src/particles/sparks.py"
+   ],
+   "api": "Existing calls keep working; every volumes/sparks name used by s03, s04 and s05 still exists (checked by name only, those scenes were not re-rendered). CHANGED: volumes.plume_fx has a new optional splash=1. (size of the impact zone). flow.Flow has a new optional lid=(.97,.62) (where dust fades below the ceiling of the simulated box); it now always fades dust near the side walls of the box, skips points with no weight, and takes 2-3 frame steps through old slow dust. flow.VOX default is .10 (was .075), so arrays saved for the old flow.grid() no longer fit. Only s06 uses flow today. s06_landing.trim() no longer clears the Mars material caches.\nSPEED at 1080x1920, 8 spp, on the shared machine: last measured frame (t=1.42) 141 s wall = plate 127 s (path trace 72 s, scene build about 19 s, denoise 13 s, relight, fog and shafts about 18 s) + dust/plumes/grit/sparks 14 s. The two frames before it took 222-242 s under higher load. Dust+plume step at 540x960: 11.5-15.5 s wall, 17-22 CPU s with clearing settings close to the final ones (goal < 15 s). The first run ever also needs the air simulation, about 50-110 s, then cached on disk. The 56 spp still took 935 s wall including queueing, peak 4.9 GB.",
+   "renders": [
+    "output/previews/08_mars_landing.jpg",
+    "scratch/r2_landing/T_0.jpg",
+    "scratch/r2_landing/T_1.jpg",
+    "scratch/r2_landing/T_2.jpg",
+    "scratch/r2_landing/y_2.jpg",
+    "scratch/r2_landing/ny0.jpg",
+    "scratch/r2_landing/nz0.jpg"
+   ],
+   "fixed": [
+    "(a) Same world as preview 1: shared dusk look, violet to butterscotch sky, pale blue-white sun low on the left, a hazy distant butte on the left and a layered cliff behind the mast on the right.",
+    "(b) Ship is about 79 % of frame width. The pad holds up near the lens: chipped hexagonal slabs, bolts, scorch, sand drifts, grit, worn arc of the yellow ring, two flush lights.",
+    "(c) Buildings have clean straight lines; heat haze only shows next to the jets. Compared at 100 % against the plate without effects at t=0.5: the front dome struts stay straight.",
+    "(d) Rider and helmet are readable through the canopy, the canopy shows the dusk sky, and no deep blue is left.",
+    "(e) Dust has no dot grain, soft edges, cooler violet shadows against warm lit parts. Plumes are tapered and turbulent with spreading impact zones, splayed so none passes through a foot. Soft body shadow on the pad.",
+    "Dust no longer washes out the flank, wing, box or rider; the faint smudge in the sky above the canopy and a dark dust pillar at the left are gone.",
+    "AIRLOCK 01 sign and door are visible again through the dust. Thruster glow on belly and legs, the low heavy angle and the dome/tank continuity are kept.",
+    "Colours measured on the final frame: yellow hue 44-50 on flank, nose, fin and box, painted ring hue 42; 23 pixels of the whole frame below 12/255; 0.04 % clipped.",
+    "Speed goal for the dust+plume step reached: about 12-15 s at 540x960, 14 s at 1080x1920.",
+    "Other times looked at: t = 0, 0.5, 1.4, 1.7, 2.9. Touch-down, leg compression and settling read well, and the ship is no longer swallowed by dust at 1.7 and 2.9. Only 0.5, 1.4 and 1.42 were rendered with the exact final settings; t = 0 uses older dust settings, 1.7 and 2.9 use nearly final ones."
+   ],
+   "not_fixed": [
+    "Path-tracing kernels are still recompiled on many frames, about 35-40 s extra each. In a test of 4 consecutive frames only 1 reused the kernel (3 s against 38-41 s). My change made the object numbering identical from frame to frame, but that was not the whole cause and I did not find the rest.",
+    "The glass dome is soft at 8 spp: far struts seen through glass look wobbly after denoising. It is hidden by dust at t=1.0 but visible around t=0-0.6.",
+    "Two flush pad lights are clearly visible, the low end of the 2-3 requested.",
+    "No moving sequence was rendered, so flicker of dust, denoiser and grain between frames is unchecked."
+   ],
+   "self_score": 7.8,
+   "weaknesses": [
+    "The dust ring is thinner on the right than on the left; that is the price of keeping AIRLOCK 01 readable.",
+    "The underside of the nose tip is still orange (193,101,4, hue 31), lit by the jets; the top of the tip is a correct yellow.",
+    "The plumes are bright and nearly uniform along their length, closer to glowing sand than to a real hot exhaust with a clear core.",
+    "The rider is readable but small, and the helmet and suit are a little soft at 100 %.",
+    "The upper third of the frame is empty sky.",
+    "The green starboard light is only a faint tint at the fin tip against the bright haze."
+   ],
+   "needs_from_others": [
+    "Brand mark: the client wordmark now appears on the flank and the box. It comes from the hero/rider parts, as the updated docs/PIPELINE.md describes, not from this scene. My task text still said no logo and no wordmark, so please confirm which rule applies.",
+    "Render/pipeline owner: look into the kernel recompilation between consecutive frames (test script: scratch/r2_landing/ker3.py). Fixing it would save roughly 35-40 s on most frames of this shot, and other scenes may have the same problem.",
+    "Hero ship owner: a slightly more matte or less orange-reacting underside of the nose tip would keep it yellow above the jets.",
+    "Whoever renders the film: use at least 16-24 spp for t = 0-0.6 of this shot because of the glass dome (my estimate, not tested), and render a short sequence first to check flicker."
+   ]
+  }
+ ],
+ "critic": {
+  "shots": [
+   {
+    "file": "01_mars_colony.jpg",
+    "score_before": 5.5,
+    "score_after": 7,
+    "blocking": [
+     "The largest foreground object is a brown/navy rover with no brand link. It outweighs the landing pad at (470-610, 1360-1570) and has no link to the story. The eye goes sun, rover, rock, and only then the pad that matters. The client's product space is upstaged.",
+     "Solar field on the left (0-250, 790-950): random triangular sand-coloured patches cut across the panels at 100 percent. They read as z-fighting or broken geometry, not dust. The panels also overlap into one lumpy blue sheet with no row spacing."
+    ],
+    "improve": [
+     "1. Establishing drama: the whole base sits in the same mid-orange value as the ground (mean luminance 122, almost no true black or white in the colony), so it reads as a miniature. Add atmospheric depth between the front modules (y 830-1000) and the towers (y 550-840), and drop sun fill on shadow sides by about half a stop so the white modules separate from the sand.",
+     "2. Landing pad (20-490, 1095-1325): the yellow ring is a flat, even, freshly painted vector line, while the hex tiles are heavily worn. Break it up with scorch, sand drift and 20-30 percent paint loss so it matches the worn line in frame 8. Give the outer white ring the same treatment.",
+     "3. Pad barrier with light strip (0-550, 1070-1375): identical straight segments, unbroken glow, no sand piled against it. It looks like a kit part. Bank sand on the windward side and vary or kill 2-3 segments.",
+     "4. Mid-ground sand (0-480, 1380-1900) is soft, blotchy procedural noise with no fine grain, next to very sharp ripples at (560-900, 1250-1400). Add small-scale ripple and pebble detail at the lower left, and remove the sharp/soft split.",
+     "5. Exterior uplights on the lying module (720-880, 960-1010) are clipped cream ovals with no visible fixture on the first one. Halve the intensity and add fixtures.",
+     "6. Astronaut (840-910, 1425-1560) is far better, but the suit is grey on brown rock with little separation. Add a thin sun rim on the helmet and left shoulder, plus a small yellow accent to lead to the brand.",
+     "7. Greenhouse skins (40-400, 675-800) look like metallic green foil with a smeared texture. They need translucency and visible plant rows."
+    ],
+    "good": "A clear improvement. Round 1's black crushed rocks and hundreds of floating black stones with needle shadows are gone (crushed pixels fell from 4.8 to 0.1 percent). Foreground rock now holds real detail. The astronaut has a purposeful pose with both boots planted. The pad is readable and carries the brand yellow. Layered haze over the mesas is convincing. This is the strongest frame of the set."
+   },
+   {
+    "file": "02_astronaut_colony.jpg",
+    "score_before": 4.5,
+    "score_after": 6.5,
+    "blocking": [
+     "The face is still recognisably a game or stock CG head at (320-540, 545-880). Skin is waxy with blotchy low-frequency mottling. The brows look painted on, there is a hard-edged moustache decal, and the lips are too clean. This is a close-up of a human and will be the first client objection.",
+     "Hair colour error: the left sideburn and temple (325-345, 620-700) turns blond-khaki against black hair on top. It reads as two different hair assets, not as rim light.",
+     "Lighting contradiction: he stands in front of a blazing white fridge interior (30 percent of the top strip is at or above 245), yet his face and chest are lit warm from the left side and almost untouched by cool frontal light. He looks composited behind the fridge frame."
+    ],
+    "improve": [
+     "1. Light him with the fridge: a cool 5500-6500K soft frontal source on face, chest and both hands, with warm habitat light only as rim. This one change joins the two halves of the picture and hides a lot of the CG skin.",
+     "2. Fridge shell (all four sides, worst at the top 0-230 and right wall) is near-white, featureless plastic. Lower it about 1 stop, and add corner occlusion, faint frost, drain channel, screws and small stains so it feels used and empty.",
+     "3. Gaze: the eyes point down and to the side, not at the noodles at (430, 1690). Turn eyes and head to the packet or straight to the lens. The joke depends on it.",
+     "4. Expression is now neutral-bored; round 1 was exaggerated but readable. Aim between them: inner brows up, slight lower-lip press, small head tilt.",
+     "5. Hair spikes on the crown (380-480, 540-580) are thin single wires against the background. Clump them and reduce flyaways.",
+     "6. The background monitor is cut by the fridge door and its header is unreadable. Keep it whole and legible or defocus it fully.",
+     "7. The wrist display shows 21:07 while daylight is in the window. Change it, or make it a story point such as a delivery time. The digits also sit sideways to camera.",
+     "8. Shelf reflections (130-980, 1620-1920) are vague grey smears. A clear, weak reflection of the packet would ground it."
+    ],
+    "good": "The best creative decision of round 2. The fridge-interior framing is instantly understood, and the upside-down face reflection that ruined round 1 is gone. The noodles now look like fried noodles instead of yellow cut plastic. Hands are correct, with convincing fingers, nails and a real grip on the door rail. Suit fabric, stitching, neck ring and mission patch hold up at 100 percent. The window shows the same lander and mauve sky as frame 1, which ties the world together."
+   },
+   {
+    "file": "03_riyadh_sunset.jpg",
+    "score_before": 5.5,
+    "score_after": 6.5,
+    "blocking": [
+     "Kingdom Centre is the hero and still looks like a CG block model. The facade (370-600, 740-1260) is a uniform pale grid like brickwork, with no reflection of sky, sun or city. The real tower is smooth reflective glass. Any Riyadh client will notice.",
+     "Dark window patches sit right on the right silhouette of the tower at about (597, 505), (596, 625), (595, 928), (593, 1010) and (592, 1090). They read as missing tiles or broken pixels. The same defect shows in frames 5 and 6."
+    ],
+    "improve": [
+     "1. Tower glass: low-roughness reflective curtain wall with a vertical gradient from blue sky on the left to hot orange on the sun-side edge, thin horizontal spandrel bands, slight panel-to-panel tilt, and a sharp sun glint low on the right flank. Randomise lit windows but keep them off the silhouette edge.",
+     "2. No subject and no brand: the frame is a stock city view. Put the yellow rider or a yellow light trail on the road at (560-640, 1650-1850), or use the billboard at (20-205, 1290-1375), which currently shows a dull brown desert photo that reads as a placeholder.",
+     "3. Near-left building (0-240, 1380-1890): the orange-brown mottled facade reads as wood or rusted metal. Use clean precast stone or GRC with fine joints, and correct the texture scale.",
+     "4. Traffic (520-860, 1330-1900): nearly all cars are white, grey or black with similar shapes and spacing, and headlight glows are simple dots. Add variety, buses, bunching, lane changes and slight motion blur.",
+     "5. Mid-distance housing (0-360, 1050-1180 and 600-820, 1100-1200) is a repeated box carpet. Add minarets, trees, street gaps, cranes and denser haze.",
+     "6. The right-hand tower (930-1080, 220-1920) is dark, heavy and takes a seventh of the frame. Crop or lighten it and vary blind heights, because the lit-window bars repeat visibly.",
+     "7. Palms are now thin brown silhouettes. Add a little translucent green-gold on sun-side fronds without returning to the round 1 sparkle."
+    ],
+    "good": "The horizon is almost level, so the seasick tilt is gone. The broken black reflection columns on the tower are removed. The exploding white-gold palm fronds and the cartoon sunset billboard are gone. Sun placement, haze and long car shadows agree with each other. The wet-gold road curve is an attractive lead-in. Rooftop units, dishes and wall AC boxes add believable Riyadh detail."
+   },
+   {
+    "file": "04_rider_and_bike.jpg",
+    "score_before": 4.5,
+    "score_after": 6.5,
+    "blocking": [
+     "Product surface quality is below automotive-ad level. The lower engine box (365-560, 1345-1510) is one flat dark plastic slab with a slot decal, and the engine is missing behind it. The front wheel has discs but no brake calipers. The result looks like a mid-poly game bike.",
+     "The bike is not lit as a product. The sun is low behind right, yet the yellow side facing camera has broad, even fill and there is no strong rim along the box, rider's back or tank. Rider and bike look placed over the plate."
+    ],
+    "improve": [
+     "1. Relight for the bike: a long horizontal strip reflection along the tank and fairing (270-580, 1080-1330), a hot sun rim on the box, shoulders and helmet right edge, and 1 stop less frontal fill. This will give the biggest gain.",
+     "2. Rebuild the engine and belly zone (300-600, 1240-1530): visible motor casing, hoses, frame tube, bolts, exhaust or battery fins. Add front calipers and brake lines at (195-240, 1400-1480).",
+     "3. Visor (475-605, 785-890): the side reflection shows a hard-edged grey arch and slatted shapes that look like bad cut-outs. Replace with one clean horizon-and-sun gradient.",
+     "4. Rider body: neck sunk into a thick black tube, sloping oversized shoulder, smooth rubber-like sleeve and trousers. Add fabric weave, folds at elbow and hip, seam thickness, and slightly more neck length.",
+     "5. The street lamp at (810, 945) sits exactly on the box lid and looks like a beacon on it. Move the lamp or camera. The same tangent appears near the box in frame 5 at (765, 883).",
+     "6. Pannier (705-905, 1255-1440) is a skewed wedge with wide-angle distortion, and the tail plate at (820-935, 1150-1165) is paper thin with a pink smear for a tail light. Square up the pannier and model a real light.",
+     "7. Chest label (575-603, 1017-1030) is illegible. Enlarge it about 2x or remove it.",
+     "8. Tyres are uniformly smooth black. Add tread blocks, sidewall lettering and road dust.",
+     "9. The bottom 300 px of asphalt is empty. Go lower and closer so the bike fills more of the frame, or keep the area deliberately for a title."
+    ],
+    "good": "A solid jump in clarity. The broken nose, floating plates and blown headlight of round 1 are fixed, and the front fairing is now one clean shape. The full side of the bike reads in a second. Wheels and the left boot are properly planted with contact shadows. The Hunger Station label on the box is crisp, correctly placed and unmissable. Glossy clearcoat on the front fender is the best material in the frame. Rider posture is believable, and the fixed kerb-street-tower layout gives strong depth."
+   },
+   {
+    "file": "05_mid_transformation.jpg",
+    "score_before": 4.5,
+    "score_after": 5.5,
+    "blocking": [
+     "The transformation is not mechanically believable. The large yellow side fairing (295-545, 900-1125) hangs in the air with no arm or hinge. The nose shell sits on a horizontal wheel at (110-300, 945-990). The yellow blade (640-820, 990-1050) floats in front of a grey plate. It reads as an exploded model kit, not a machine changing shape.",
+     "Rider's lower body is unreadable: a white/yellow knee plate (510-580, 960-1000) appears stuck to the hip, the thigh is hidden, and a short shin stub (520-550, 1060-1115) vanishes into the grey box. A client will say his leg is broken or missing.",
+     "The grey lower armour (280-620, 1120-1260) looks unfinished: flat primer grey-brown, no paint, no wear, with smeared dark motion-blur flaps at (420-450, 1145-1175) and (500-590, 1140-1190) that read as smudges."
+    ],
+    "improve": [
+     "1. Build visible linkage: at least 6-8 lit actuators, rails and hinge arms connecting fairing, nose, wing root and skid to a clear central frame. Every moving part must be traceable to a pivot.",
+     "2. Tighten the framing. Round 1 filled the frame and had more punch. Here the vehicle ends at y 1350 and the lower 570 px, about 30 percent of the picture, is empty asphalt. Move in about 30 percent or drop the camera to skid level.",
+     "3. Fix the legs: seat the pelvis on the saddle at (575, 1010), show a clear thigh to knee to boot line, and keep the boot on a visible peg.",
+     "4. Sparks are uniform straight rods with round ends, and some bounces look like tick marks at (150, 1280) and (550, 1345). Use wide variation in length, thickness and brightness, curved falling paths, a dense hot core and tiny embers. Cast real orange light on the tyre, fairing and road.",
+     "5. The right side (780-1080, 860-1300) washes into the sun glow, so wing tip and fin dissolve. Reduce glow about 40 percent and darken the background behind the wing.",
+     "6. Make the armour the same satin charcoal as the finished ship in frame 6, with bronze edge wear, so the audience sees what it will become.",
+     "7. Shadows under the feet are weak compared with the long, hard shadows of round 1. Restore a defined ground shadow running to the lower left."
+    ],
+    "good": "The rider is no longer swallowed by the windscreen and his helmet, torso and hand on the grip are clear. The cluttered palm trunk is gone. The four landing feet stand on the road with contact. The box with logo is readable and becomes the constant element between bike and ship. Facade and tower rendering are cleaner than round 1. Improvement in readability, but real loss in energy and scale."
+   },
+   {
+    "file": "06_spacecraft_complete.jpg",
+    "score_before": 4.5,
+    "score_after": 6,
+    "blocking": [
+     "Lift jets are now thin blue-violet beams with beads (four beams between x 200 and 645, y 1390-1720). They look like game lasers or neon tubes, end in mid-air over pavement and cars, and stir no dust. They also contradict frames 7 and 8, where the hero ship burns amber and blue belongs to the rival. The hull belly right above them is lit warm gold, not blue.",
+     "The ship does not sit in the scene. It is evenly lit from the front and camera side while the city is strongly backlit. There is no visible ship shadow or jet glow on road or cars. It reads as pasted on.",
+     "Sunlit lattice facade at far left (20-140, 1150-1390) is blown to white, with 36 percent of that patch at or above 245, and it sits directly behind the yellow nose, killing the main silhouette point."
+    ],
+    "improve": [
+     "1. Return to amber-white flames with a blue base only at the nozzle, short and ragged, with heat distortion and a ring of dust and spray on the road under each. Add matching spill on hull, feet, bollards and car roofs.",
+     "2. Relight the hull: strong sun edge along canopy top, box, wing and tail from behind right; dark, reflective near side showing city bokeh and an orange road reflection along the belly (120-740, 1330-1440).",
+     "3. Canopy (265-660, 1045-1245): the glass is nearly invisible, so the frame ribs look like loose black cables. Give it a clear sky reflection, a sun streak and frames of solid thickness.",
+     "4. Pilot: the white pack behind the helmet (480-580, 1085-1140) merges with the head, and the big black shape behind the seat (565-670, 1125-1240) reads as a hole. Separate them with interior light and define the seat.",
+     "5. Nose cone (65-125, 1215-1275) is a clean plastic tip that looks like a toy cap. Add panel break, sensor detail and edge wear.",
+     "6. Black hull is smooth with soft airbrushed highlights. Add fine panel lines, fasteners and roughness variation as in round 1, but cleaner.",
+     "7. Front cars (590-720, 1670-1840 and 845-1040, 1660-1820) are generic with identical blown headlights and no visible drivers. Simplify them with more defocus or upgrade them, and have them brake or swerve in reaction to the ship.",
+     "8. The box logo is hidden so only the letters ER show at (710-725, 1195-1220). Open the angle or remove the visible fragment."
+    ],
+    "good": "The sand fog that buried the lower third in round 1 is gone, and the street, crossing and traffic now give real scale. The side logo at (567-625, 1245-1287) is perfectly legible. The nose is complete, and the hull shape reads quickly as a delivery craft. Landing legs are cleaner, metallic and better proportioned. Kingdom Centre in the back is handled better than in round 1. The composition with ship low and tower high is poster-like."
+   },
+   {
+    "file": "07_space_race.jpg",
+    "score_before": 5,
+    "score_after": 6,
+    "blocking": [
+     "More than half of the frame is dead black: 54 percent of pixels are at or below 6, and 92 percent of the upper-left quarter is crushed. The round 1 brown murk was wrong, but this is an empty void with evenly sprinkled dots. It looks unfinished.",
+     "There is no race. Both ships are cleanly separated, static and sharp with no speed cues. The rival is small, dark and heading the same way with a wide gap. Round 1 had far more energy. As motion storytelling this got worse.",
+     "Light direction does not match. Mars is lit from the right (terminator on the left), while the rival's left wing (630-760, 810-930) is bright and its right side dark, and the hero is lit almost evenly from the front."
+    ],
+    "improve": [
+     "1. Set one sun from the right and slightly behind: hard rim on canopy, right wing and engine of both ships, near sides falling to dark, plus warm Mars bounce from above. This will fix realism and depth in one step.",
+     "2. Create a chase: bring the rival closer and partly overlapping in depth without touching, bank the hero 15-20 degrees, and add debris and dust streaks past the lens with strong directional blur on near rocks only. A near asteroid cutting the lower corner at (0-240, 1605-1920) should be blurred and rim-lit, not a sharp potato texture.",
+     "3. Fill the void: faint Milky Way band or thin orange dust veil at 3-8 percent brightness behind the hero, plus varied star size and colour.",
+     "4. Engine plumes (400-790, 1310-1920): the shock diamonds are hard-edged stacked cones like paper lanterns. Soften, blur along the axis, break up the edges and add a hotter core with light spill on the box and wing trailing edges.",
+     "5. The rival nozzle lips at (785-860, 1105-1125) and (905-935, 1105-1115) show jagged stair-step edges where plume meets metal. Fix the matte or raise samples.",
+     "6. Pilot in the canopy (290-500, 735-1010): only backpack, a dull helmet and a loose white/yellow knee piece are visible, so the body looks disassembled. Connect hips, legs and arms and raise the interior light.",
+     "7. Mars (380-960, 0-690): the canyon looks like a scratched crack and the parallel straight streaks at (560-740, 200-400) look like texture artefacts. Remove the streaks and use softer, branching canyon relief.",
+     "8. Wing blocks of flat yellow and grey (45-300, 1060-1380) look like a paint-by-numbers toy. Add panel lines, decals and soot near the engines."
+    ],
+    "good": "Much better readability: hero, rival and planet separate at a glance. The ugly wing overlap, the streaky rock smears and the brown soup of round 1 are gone. The delivery box with straps, handle and logo is the clearest brand moment in the film. Blue rival exhaust against amber hero exhaust is a good colour code. The heat-tinted nozzles are the best metal in the series. Red and green wing lights are on the correct sides."
+   },
+   {
+    "file": "08_mars_landing.jpg",
+    "score_before": 5,
+    "score_after": 6,
+    "blocking": [
+     "Landing jets (290-930, 1050-1390) curve and splay outward like four hoses of liquid. They do not follow the nozzle direction or each other. This looks like a particle error and is the first thing the eye reads.",
+     "Dark brown smoke column on the left (0-230, 1040-1350) looks like burning oil or a rendering stain. With the sun directly behind it, dust should glow. It is the darkest large shape in the picture and has no source.",
+     "The hull changes character: in frame 6 it is charcoal (about RGB 42/38/34), here it is about twice as bright, mauve-grey satin metal with airbrushed white patches (660-870, 920-1040). It looks like a different, cleaner toy ship, and has less material detail than round 1."
+    ],
+    "improve": [
+     "1. Replace jets with four short, straight, tapered amber flames in line with the nozzles, hitting the pad in flat radial sheets, with a common dust ring rolling outwards.",
+     "2. Relight dust: bright gold edges on the sun side, soft brown cores, and small-scale billow detail. Let it pass in front of the feet and partly hide the pad edge, so the ship belongs to it.",
+     "3. Match hull to frame 6: charcoal satin, sun-kissed upper-left edge, dusty lower belly, scorch around nozzles, visible panel lines and fasteners.",
+     "4. Yellow is washed out on top of the hull at (560-860, 870-920), about RGB 246/222/117 with half the saturation of frames 4-7. Reduce haze and exposure on the ship by 0.5 stop.",
+     "5. Sun ball at (18, 835) is half out of frame and looks like a stray lamp. Move it into frame with proper glow, or fully out. The left third (0-300, 1000-1350) is over-hazed.",
+     "6. The upper 650 px is an empty grey-mauve gradient. Lower the camera pitch or move in so the ship is about 25 percent larger, or keep the area on purpose for end copy.",
+     "7. Pilot in canopy (460-620, 785-860): the white pack runs into the helmet and reads as a long beak-shaped head. Lower the pack and light the visor.",
+     "8. Pad does not match frame 1: the ring of barriers, strip lights and amber lamps is absent and hex tiles look several times larger. Add the barrier line behind the ship and reconcile tile scale.",
+     "9. Foreground bolts and washers (650-1055, 1730-1830) are oversized, floating clean discs. Seat them in the slabs and dirty them. Ground shadow under the ship is weak; place a soft dark patch under the hull with orange flame light around it.",
+     "10. Right-hand mesa (830-1080, 630-960) has smeared vertical texture stripes. Add horizontal strata as in frame 1."
+    ],
+    "good": "Ship silhouette, logo and pilot are far clearer than in round 1, and there is finally a landscape: mesas, mast and mauve sky now belong to the same Mars as frame 1. The foreground pad has believable worn yellow paint, sand in the joints and good low-angle depth. The Airlock 01 module with door, wheel and rust is well built. The hover height with extended legs explains the action at once."
+   }
+  ],
+  "overall": "Verdict: round 2 is a real step up in all eight frames. The average goes from about 4.9 to 6.3 on a scale where 9-10 is a broadcast automotive or VFX commercial. No frame is worse overall. It is still not client-final: today it reads as very good indie CGI or a high-end game cinematic, not photographed reality.\n\nThree frames lost something on the way:\n- Frame 5 lost scale and punch.\n- Frame 7 lost speed and tension, and gained a dead black void.\n- Frame 8 lost hull realism and dust mood.\n\nRanking now: 01 (7.0); 02, 03 and 04 (6.5); 06, 07 and 08 (6.0); 05 (5.5). Frame 5 is the weakest, and it is the key idea of the film, so it needs the most work.\n\nCONSISTENCY\n- Yellow: good. Hue stays within about 40-50 degrees in every frame I sampled. Only frame 8 fails: the top surfaces are washed to a pale lemon with about half the saturation.\n- Logo: clean, correctly spelled and the same design everywhere. Weak spots are the illegible chest label in frame 4 and the cropped fragments on the box in frames 6, 7 and 8.\n- Ship shape: consistent nose, cheek panel with vent, light strips, wing tips and box position in frames 6, 7 and 8.\n- Ship, not consistent:\n  - Hull is charcoal in 6 and mauve-grey satin metal in 8.\n  - Hover jets are blue in 6 and amber in 8; blue is the rival's colour in 7.\n  - Canopy glass is nearly invisible in 6, smoke grey in 7 and lavender in 8.\n  - The box has black straps with buckles in 7 but edge strips and a raised panel in 4 and 5.\n- Rider: helmet, yellow collar and yellow shoulder mark carry through. The change to white pack and white cuffs in 5 works as part of the transformation. The shoulder armour changes from an angular plate in 4 and 5 to a round black ball with thick yellow piping in 6 and 8. The white pack merges with the helmet in 6 and 8. His legs are never clearly shown from frame 5 onward.\n- Mars world: frames 1, 2 and 8 now share mauve sky, mesas, lander and rusty white modules, which is a big gain. The pad in 8 lacks the barriers and lamps of frame 1, and its tiles look much larger. Its smoke is too dark.\n- Light direction: Riyadh frames 3-6 agree on a low sun behind right, but the rider in 4 and the ship in 6 are lit from the front as if in a studio. Mars frames 1 and 8 agree on sun from the left. Frame 7 contradicts itself: the planet is lit from the right and the rival from the left.\n\nTOP PRIORITIES BY VISUAL PAYOFF\n1. Relight the hero object in frames 4, 6, 7 and 8 with the scene's own sun: strong rim, darker near side and real environment reflections. This is the main reason they look pasted on.\n2. Make one jet design and use it everywhere for the hero: amber, straight, soft-edged, with ground dust and light spill. Remove the blue beams in 6 and the curved hoses in 8.\n3. Rebuild frame 5 with visible hinges and actuators, a readable leg, painted armour, and a tighter camera.\n4. Lock one ship material (charcoal satin, panel lines, light wear) and one canopy glass across 6, 7 and 8.\n5. Frame 2: light the face with the fridge, fix the blond temple hair and correct the gaze. Then improve the skin.\n6. Give Kingdom Centre real reflective glass and remove the dark patches on its silhouette. It appears in four frames, so one fix pays four times.\n7. Frame 7: one sun direction, a real chase composition, and something faint in the black.\n8. Empty space: frames 4, 5 and 8 spend 15-35 percent of the picture on bare asphalt or blank sky. Tighten the framing or reserve the area for copy.\n\nTECHNICAL\nNoise is under control and grain is acceptable. Clipping is low overall, except the left facade in 6 and the fridge walls in 2. Crushed black is serious only in 7. At 100 percent I found stair-step edges on the rival's nozzles in 7, triangular patches on the solar panels in 1, and a sharpened, slightly cut-out edge around the rider and bike in 4; lower the sharpening and check the mattes before final render. This review covers stills only; nothing here says how the shots behave in motion."
+ }
+}

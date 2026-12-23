@@ -55,3 +55,10 @@ Every external file must land in assets/licenses.json (the scripts do it). Never
 * The client supplied reference images. `src/core/brandlogo.py` holds the framed mark, the sticker and the app icon as vectors (data in `assets/logos/`, not in the public repository). Never redraw, tint or distort it.
 * It sits on the delivery box (both sides, back, lid), the ship's flanks, the rider's chest and back plates and the phone screen. `hero.parts()` and `rider.parts()` add it by themselves; scenes do nothing.
 * Paint yellow is `hero.YL` = brand #FFD700 as albedo. The rival stays unbranded. End card: `src/scenes/s08_brand.py`.
+
+## Round 3 (director's decisions, read this)
+* `docs/shots_round2.json` holds round 2: the artists' API notes (`artists`) and an independent review (`critic.shots`, `critic.overall`). Pictures of rounds 1 and 2 are in `output/previews/round1/` and `round2/`.
+* One hero exhaust for the whole film: white-hot core to amber, a short blue base only at the nozzle lip, straight along the nozzle axis, tapered, soft edges, faint shock diamonds. Blue flames belong to the rival only. It lives in `src/particles/jets.py`; every scene uses it (belly jets and main engines).
+* One ship: hull charcoal satin (diffuse about sRGB 42,40,38), yellow panels brand yellow, neutral smoke canopy with a readable sky reflection. It belongs to `src/vehicles/`; scenes do not swap these materials.
+* The hero is lit by the scene's own sun: strong rim on the sun side, darker near side with real reflections of that place, no even fill from the camera.
+* The official mark is approved and must be visible in shots with the bike, ship, box or phone. The wrist display of the astronaut and the phone show the same time, 12:04.
