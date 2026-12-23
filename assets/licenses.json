@@ -19,6 +19,14 @@
   "license": "SIL Open Font License 1.1",
   "source": "https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf"
  },
+ "assets/fonts/InterDisplay-Bold.otf": {
+  "title": "Inter Display Bold",
+  "author": "The Inter Project Authors (Rasmus Andersson)",
+  "license": "SIL Open Font License 1.1",
+  "source": "https://github.com/rsms/inter",
+  "use": "Marking on the Mars landing pad",
+  "modified": "no"
+ },
  "assets/fonts/ibmplexsansarabic-OFL.txt": {
   "author": "IBM / Mike Abbink, Bold Monday",
   "license": "SIL Open Font License 1.1",

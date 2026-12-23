@@ -446,6 +446,11 @@ assets/fonts/IBMPlexSansArabic-SemiBold.ttf
   Licence      : SIL Open Font License 1.1
   Source       : https://github.com/google/fonts/blob/main/ofl/ibmplexsansarabic/IBMPlexSansArabic-SemiBold.ttf
 
+assets/fonts/InterDisplay-Bold.otf
+  Title/Author : Inter Display Bold / The Inter Project Authors (Rasmus Andersson)
+  Licence      : SIL Open Font License 1.1
+  Source       : https://github.com/rsms/inter
+
 assets/fonts/ibmplexsansarabic-OFL.txt
   Title/Author : - / IBM / Mike Abbink, Bold Monday
   Licence      : SIL Open Font License 1.1
